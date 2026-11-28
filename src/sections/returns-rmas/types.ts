@@ -1,4 +1,4 @@
-import { ProductReturnStatus, RefundType } from '@/api/returns/get-product-returns';
+import { ApiRefundStatus, ProductReturnStatus, RefundType } from '@/api/returns/get-product-returns';
 
 // Return lifecycle status mirrors the backend enum (ProductReturnStatusEnum).
 export type RmaStatus = ProductReturnStatus;
@@ -68,6 +68,44 @@ export interface RmaLine {
   // Approve / reject decision for this specific item (ProductReturnItem.decision).
   // Null until decided.
   decision: ReturnItemDecision | null;
+  // Driver run bringing a rejected item back to the customer. Null until sent back.
+  redelivery: RmaRedelivery | null;
+}
+
+// Where a rejected item stands on its way back to the customer.
+export type RmaRedeliveryStatus = 'assigned' | 'in_transit' | 'delivered';
+
+export interface RmaRedelivery {
+  driverName: string;
+  status: RmaRedeliveryStatus;
+  createdAtStr: string;
+  completedAtStr: string;
+}
+
+// One gateway refund attempt, assembled from the embedded refunds.
+export type RmaRefundStatus = ApiRefundStatus;
+
+export interface RmaRefund {
+  /** Refund.id, used by the retry endpoint. */
+  id?: number;
+  reference: string;
+  /** Paystack refund id ('' until the gateway accepted the request). */
+  gatewayRefundId: string;
+  channel: string;
+  transactionReference: string;
+  itemsAmount: number;
+  shippingAmount: number;
+  taxAmount: number;
+  taxRate: number;
+  amount: number;
+  status: RmaRefundStatus;
+  gatewayStatus: string;
+  failureReason: string;
+  createdAtStr: string;
+  submittedAtStr: string;
+  processedAtStr: string;
+  failedAtStr: string;
+  updatedAtStr: string;
 }
 
 export interface RmaItem {
@@ -108,4 +146,11 @@ export interface RmaItem {
   itemCount: number;
   lines: RmaLine[];
   order: RmaOrder | null;
+  /** Amount owed for the approved lines, computed by the backend on completion (null before). */
+  totalToBeRefunded: number | null;
+  completedAtStr: string;
+  /** Admin who closed the case ('' when unknown). */
+  completedByName: string;
+  /** Gateway refund attempts, newest first (empty for store credit or before completion). */
+  refunds: RmaRefund[];
 }

@@ -39,6 +39,21 @@ export interface DispatchOrder {
   isSelected?: boolean;
 }
 
+// An initiated return waiting for a courier to collect it from the customer.
+export interface CollectionReturn {
+  /** Product return uid. */
+  id: string;
+  /** Uid of the order the return belongs to. */
+  orderRef: string;
+  customerName: string;
+  phone: string;
+  address: string;
+  /** Returned units across the return's lines. */
+  itemsCount: number;
+  refundType: 'refund' | 'credit';
+  createdAtStr: string;
+}
+
 export interface RouteStop {
   id: string;
   stopNumber: number;

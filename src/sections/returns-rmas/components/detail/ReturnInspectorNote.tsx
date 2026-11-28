@@ -9,16 +9,23 @@ interface ReturnInspectorNoteProps {
   isSaving?: boolean;
   /** Persist the trimmed note; `onSaved` runs only once the save succeeded. */
   onSave: (note: string, onSaved: () => void) => void;
+  /** The case is closed: show the note without any way to change it. */
+  readOnly?: boolean;
 }
 
 // The inspector's note on the return. The backend keeps a single note per return, so
 // this shows the saved note with an edit action, or a composer when there is none.
-export const ReturnInspectorNote: React.FC<ReturnInspectorNoteProps> = ({ note, isSaving = false, onSave }) => {
+export const ReturnInspectorNote: React.FC<ReturnInspectorNoteProps> = ({
+  note,
+  isSaving = false,
+  onSave,
+  readOnly = false,
+}) => {
   const { t } = useLocales();
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState('');
 
-  const showComposer = note === '' || isEditing;
+  const showComposer = !readOnly && (note === '' || isEditing);
   const canSubmit = draft.trim() !== '' && draft.trim() !== note && !isSaving;
 
   const startEditing = (): void => {
@@ -79,15 +86,19 @@ export const ReturnInspectorNote: React.FC<ReturnInspectorNoteProps> = ({ note, 
         </div>
       ) : (
         <div className="bg-[#eff4ff]/60 dark:bg-slate-800/60 p-2.5 rounded-lg flex items-start justify-between gap-2.5">
-          <p className="text-[12px] text-[#0b1c30] dark:text-slate-200 whitespace-pre-line">{note}</p>
-          <button
-            onClick={startEditing}
-            className="flex items-center gap-1 shrink-0 text-[11px] font-semibold text-[#004ac6] dark:text-blue-400 hover:underline"
-            type="button"
-          >
-            <Icon name="edit" className="text-[13px]" />
-            {t('rma_note_edit')}
-          </button>
+          <p className="text-[12px] text-[#0b1c30] dark:text-slate-200 whitespace-pre-line">
+            {note || <span className="italic text-[#565e74] dark:text-slate-400">{t('rma_note_none')}</span>}
+          </p>
+          {!readOnly && (
+            <button
+              onClick={startEditing}
+              className="flex items-center gap-1 shrink-0 text-[11px] font-semibold text-[#004ac6] dark:text-blue-400 hover:underline"
+              type="button"
+            >
+              <Icon name="edit" className="text-[13px]" />
+              {t('rma_note_edit')}
+            </button>
+          )}
         </div>
       )}
     </div>

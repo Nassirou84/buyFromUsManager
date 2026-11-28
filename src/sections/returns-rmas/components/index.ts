@@ -25,4 +25,8 @@ export { ReturnInspectorNote } from './detail/ReturnInspectorNote';
 export { ReturnDecisionActions } from './detail/ReturnDecisionActions';
 export { ReturnLedgerCard } from './detail/ReturnLedgerCard';
 export { ReturnCompleteDialog } from './detail/ReturnCompleteDialog';
+export { ReturnRefundCard } from './detail/ReturnRefundCard';
+export { ReturnReconcileDialog } from './detail/ReturnReconcileDialog';
+export type { ManualResolution } from './detail/ReturnReconcileDialog';
 export { ReturnSlipModal } from './detail/ReturnSlipModal';
+export { ReturnSendBackDialog } from './detail/ReturnSendBackDialog';

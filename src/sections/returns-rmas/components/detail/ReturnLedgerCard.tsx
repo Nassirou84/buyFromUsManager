@@ -36,6 +36,9 @@ export const ReturnLedgerCard: React.FC<ReturnLedgerCardProps> = ({
   const hasUndecided = rma.lines.some((l) => l.decision === null);
   const canComplete =
     isCollected && rma.lines.length > 0 && !hasUndecided && !isCompleting;
+  // Once the case is closed the backend's figure (approved lines, discount and shipping
+  // applied) replaces the local estimate.
+  const totalDue = rma.totalToBeRefunded ?? rma.reimbursementTotal;
 
   return (
     <SectionCard
@@ -68,7 +71,7 @@ export const ReturnLedgerCard: React.FC<ReturnLedgerCardProps> = ({
           </div>
           <div className="flex items-center justify-between py-2.5 mt-1 border-t border-[#e5eeff] dark:border-slate-700 text-[15px] font-bold text-[#0b1c30] dark:text-white">
             <span>{t('rma_total_due')}</span>
-            <span className="text-[#004ac6] dark:text-blue-400">{formatWithCurrency(rma.reimbursementTotal)}</span>
+            <span className="text-[#004ac6] dark:text-blue-400">{formatWithCurrency(totalDue)}</span>
           </div>
         </div>
 
@@ -78,7 +81,7 @@ export const ReturnLedgerCard: React.FC<ReturnLedgerCardProps> = ({
             <span className="text-[#565e74] dark:text-slate-300">{t(getRefundTypeLabelKey(rma.refundType))}</span>
           </div>
 
-          <ReturnInspectorNote note={rma.inspectorNote} isSaving={isSavingNote} onSave={onSaveNote} />
+          <ReturnInspectorNote note={rma.inspectorNote} isSaving={isSavingNote} onSave={onSaveNote} readOnly={isClosed} />
         </div>
       </div>
 

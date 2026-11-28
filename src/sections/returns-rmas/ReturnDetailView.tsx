@@ -11,6 +11,15 @@ import { useAddReturnNote } from '@/api/returns/add-return-note';
 import { useApproveReturnItem } from '@/api/returns/approve-return-item';
 import { useRejectReturnItem } from '@/api/returns/reject-return-item';
 import { getCompleteReturnErrorCode, useCompleteProductReturn } from '@/api/returns/complete-product-return';
+import { getSendBackErrorCode, useSendBackReturnItem } from '@/api/returns/send-back-return-item';
+import { getRetryRefundErrorCode, useRetryRefund } from '@/api/refunds/retry-refund';
+import {
+  getReconcileRefundErrorCode,
+  useReconcileRefund,
+  type ReconcileRefundVars,
+  type ReconcileRefundResponse,
+} from '@/api/refunds/reconcile-refund';
+import { getProductReturnByUid } from '@/api/returns/get-product-return';
 import { mapApiProductReturn } from './mapper';
 import {
   PACKAGING_CONTROL_CODES,
@@ -18,6 +27,7 @@ import {
   type PackagingCheck,
   type ReturnItemDecision,
   type RmaItem,
+  type RmaRefund,
   type RmaLine,
 } from './types';
 import {
@@ -26,7 +36,11 @@ import {
   ReturnItemsCard,
   ReturnLedgerCard,
   ReturnOrderCard,
+  ReturnReconcileDialog,
+  ReturnRefundCard,
+  ReturnSendBackDialog,
   ReturnSlipModal,
+  type ManualResolution,
   ReturnSummaryCard,
 } from './components';
 
@@ -52,6 +66,14 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   const { mutate: approveItem, isPending: isApproving, variables: approvingVars } = useApproveReturnItem();
   const { mutate: rejectItem, isPending: isRejecting, variables: rejectingVars } = useRejectReturnItem();
   const { mutate: completeReturn, isPending: isCompleting } = useCompleteProductReturn();
+  const { mutate: sendBackItem, isPending: isSendingBack, variables: sendingBackVars } = useSendBackReturnItem();
+  // Rejected line open in the send-back driver picker.
+  const [sendBackItemId, setSendBackItemId] = useState<number | null>(null);
+  const sendBackLine = rma.lines.find((l) => l.itemId !== undefined && l.itemId === sendBackItemId) ?? null;
+  const { mutate: retryRefund, isPending: isRetrying, variables: retryingVars } = useRetryRefund();
+  const { mutate: reconcileRefund, isPending: isReconciling, variables: reconcilingVars } = useReconcileRefund();
+  // needs_attention attempt open in the manual-resolution dialog.
+  const [reconcileTarget, setReconcileTarget] = useState<RmaRefund | null>(null);
   // Line whose approve / reject call is in flight (one at a time per line).
   const decidingItemId = isApproving ? approvingVars?.itemId : isRejecting ? rejectingVars?.itemId : undefined;
   // Lines whose return slips are open in the print modal (null = closed).
@@ -59,6 +81,8 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   const closeSlips = useCallback((): void => setSlipLineIndexes(null), []);
 
   const updateRma = onUpdate;
+  // A completed return is closed: its inspection, decisions and note are read-only.
+  const isClosed = rma.status === 'completed';
 
   // Replace one line's inspection fields in the local return.
   const setLineInspection = (
@@ -102,7 +126,7 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   // Grade one returned line. Each item is inspected and classified on its own.
   const handleLineConditionSelect = (idx: number, cond: ItemCondition): void => {
     const line = rma.lines[idx];
-    if (!line) return;
+    if (!line || isClosed) return;
     const labelKey = CONDITIONS.find((c) => c.value === cond)?.labelKey;
     persistLineInspection(
       line,
@@ -119,7 +143,7 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
     checked: boolean,
   ): void => {
     const line = rma.lines[idx];
-    if (!line?.condition) return;
+    if (!line?.condition || isClosed) return;
     persistLineInspection(
       line,
       { condition: line.condition, packagingCheck: { ...line.packagingCheck, [key]: checked } },
@@ -130,6 +154,7 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   // Save the inspector note (one per return; saving again replaces it). The note is
   // only applied locally once the backend accepted it.
   const handleSaveNote = (note: string, onSaved: () => void): void => {
+    if (isClosed) return;
     saveNote(
       { uid: rma.id, note },
       {
@@ -159,7 +184,7 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   // admin can retry.
   const handleLineDecision = (idx: number, decision: ReturnItemDecision): void => {
     const line = rma.lines[idx];
-    if (!line || line.itemId === undefined) return;
+    if (!line || line.itemId === undefined || isClosed) return;
     const itemId = line.itemId;
     const previous = line.decision;
     const decide = decision === 'approved' ? approveItem : rejectItem;
@@ -179,6 +204,33 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
         onError: () => {
           setLineDecision(itemId, previous);
           toast.error(t('rma_toast_item_decision_error'));
+        },
+      },
+    );
+  };
+
+  // Assign a driver to bring a rejected item back to the customer. Only applied once
+  // the backend accepted it: the return is reloaded to show the redelivery. On error the
+  // dialog stays open so the admin can pick another driver, unless the item can no
+  // longer be sent back (e.g. already sent back from another session).
+  const handleSendBack = (driverId: number): void => {
+    if (!sendBackLine || sendBackLine.itemId === undefined) return;
+    const title = sendBackLine.title || t('rma_item_untitled');
+    sendBackItem(
+      { itemId: sendBackLine.itemId, driverId },
+      {
+        onSuccess: () => {
+          setSendBackItemId(null);
+          void reloadReturn();
+          toast.success(t('rma_toast_sent_back', { item: title }));
+        },
+        onError: (error) => {
+          const code = getSendBackErrorCode(error);
+          if (code === 'item_already_sent_back' || code === 'item_not_rejected' || code === 'item_not_collected') {
+            setSendBackItemId(null);
+            void reloadReturn();
+          }
+          toast.error(t(code ? `rma_send_back_error_${code}` : 'rma_send_back_error'));
         },
       },
     );
@@ -210,6 +262,76 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
     );
   };
 
+  // Reload the return so the refund list shows the latest attempts. Local edits win
+  // over the query cache on this page, so the fresh record replaces them explicitly.
+  const reloadReturn = async (): Promise<void> => {
+    try {
+      const fresh = await getProductReturnByUid(rma.id);
+      updateRma(() => mapApiProductReturn(fresh));
+    } catch {
+      // Keep the current view; the invalidation below refetches on the next visit.
+    }
+    void queryClient.invalidateQueries({ queryKey: [GET_PRODUCT_RETURN_BY_UID_QUERY_KEY, rma.id] });
+    void queryClient.invalidateQueries({ queryKey: [GET_PRODUCT_RETURNS_QUERY_KEY] });
+  };
+
+  // Send a new gateway refund for the latest failed attempt. A 502 (refused again, or
+  // outcome unknown) still records a new attempt, so the return is reloaded either way.
+  const handleRetryRefund = (refund: RmaRefund): void => {
+    if (refund.id === undefined) return;
+    retryRefund(
+      { refundId: refund.id },
+      {
+        onSuccess: ({ refund: attempt }) => {
+          void reloadReturn();
+          toast.success(t('rma_toast_refund_retried', { reference: attempt.reference }));
+        },
+        onError: (error) => {
+          const code = getRetryRefundErrorCode(error);
+          if (code === 'refund_rejected' || code === 'refund_outcome_unknown') void reloadReturn();
+          toast.error(t(code ? `rma_refund_retry_error_${code}` : 'rma_refund_retry_error'));
+        },
+      },
+    );
+  };
+
+  // Resolve a refund whose outcome is unknown. Paystack is always checked first, so the
+  // toast says whether Paystack or the admin's choice settled it. On success, and on a
+  // 409 (already resolved, or Paystack has the refund), the return is reloaded. The
+  // dialog stays open on error so the admin can pick the other option or try again.
+  const runReconcile = (vars: ReconcileRefundVars, onDone?: () => void): void => {
+    reconcileRefund(vars, {
+      onSuccess: ({ outcome, refund: attempt }: ReconcileRefundResponse) => {
+        void reloadReturn();
+        onDone?.();
+        const status = t(`rma_refund_status_${attempt.status}`);
+        if (outcome === 'still_unresolved') toast.info(t('rma_toast_reconcile_still_unresolved'));
+        else toast.success(t(`rma_toast_reconcile_${outcome}`, { reference: attempt.reference, status }));
+      },
+      onError: (error) => {
+        const code = getReconcileRefundErrorCode(error);
+        if (code === 'refund_not_awaiting_reconciliation') {
+          onDone?.();
+          void reloadReturn();
+        } else if (code === 'refund_exists_on_gateway') {
+          // The check may have linked the Paystack refund id to the attempt.
+          void reloadReturn();
+        }
+        toast.error(t(code ? `rma_reconcile_error_${code}` : 'rma_reconcile_error'));
+      },
+    });
+  };
+
+  const handleCheckWithPaystack = (refund: RmaRefund): void => {
+    if (refund.id === undefined) return;
+    runReconcile({ refundId: refund.id, resolution: 'sync' });
+  };
+
+  const handleResolveManually = (resolution: ManualResolution, note: string): void => {
+    if (reconcileTarget?.id === undefined) return;
+    runReconcile({ refundId: reconcileTarget.id, resolution, note }, () => setReconcileTarget(null));
+  };
+
   return (
     <div className="flex flex-col w-full gap-4">
       <ReturnDetailHeader
@@ -227,6 +349,8 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
         onPackagingToggle={handleLinePackagingToggle}
         onDecide={handleLineDecision}
         onPrintSlip={(idx) => setSlipLineIndexes([idx])}
+        sendingBackItemId={isSendingBack ? sendingBackVars?.itemId : undefined}
+        onSendBack={(idx) => setSendBackItemId(rma.lines[idx]?.itemId ?? null)}
       />
       <ReturnLedgerCard
         rma={rma}
@@ -234,6 +358,26 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
         onSaveNote={handleSaveNote}
         isCompleting={isCompleting}
         onComplete={handleComplete}
+      />
+      <ReturnRefundCard
+        rma={rma}
+        retryingRefundId={isRetrying ? retryingVars?.refundId : undefined}
+        onRetry={handleRetryRefund}
+        reconcilingRefundId={isReconciling ? reconcilingVars?.refundId : undefined}
+        onCheckWithPaystack={handleCheckWithPaystack}
+        onResolveManually={setReconcileTarget}
+      />
+      <ReturnReconcileDialog
+        refund={reconcileTarget}
+        isReconciling={isReconciling}
+        onOpenChange={(open) => !open && setReconcileTarget(null)}
+        onConfirm={handleResolveManually}
+      />
+      <ReturnSendBackDialog
+        line={sendBackLine}
+        isSending={isSendingBack}
+        onOpenChange={(open) => !open && setSendBackItemId(null)}
+        onConfirm={handleSendBack}
       />
       <ReturnSlipModal
         rma={rma}

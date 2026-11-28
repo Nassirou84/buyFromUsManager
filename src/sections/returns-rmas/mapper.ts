@@ -1,4 +1,10 @@
-import { ApiProductReturn, ApiProductReturnItem, ApiReturnOrder } from '@/api/returns/get-product-returns';
+import type {
+  ApiProductReturn,
+  ApiProductReturnItem,
+  ApiRefund,
+  ApiReturnItemRedelivery,
+  ApiReturnOrder,
+} from '@/api/returns/get-product-returns';
 import {
   ITEM_CONDITIONS,
   PACKAGING_CONTROL_CODES,
@@ -8,6 +14,8 @@ import {
   type RmaItem,
   type RmaLine,
   type RmaOrder,
+  type RmaRedelivery,
+  type RmaRefund,
 } from './types';
 
 // Format the backend ISO timestamp to a short, locale-neutral label for the list.
@@ -100,8 +108,49 @@ const toLine = (item: ApiProductReturnItem): RmaLine => {
     condition: toCondition(item.itemCondition),
     packagingCheck: toPackagingCheck(item.itemControls),
     decision: toDecision(item.decision),
+    redelivery: toRedelivery(item.redelivery),
   };
 };
+
+// Send-back state of a rejected item, from its redelivery assignment.
+const toRedelivery = (redelivery?: ApiReturnItemRedelivery | null): RmaRedelivery | null => {
+  if (!redelivery) return null;
+  return {
+    driverName: redelivery.driverName ?? '',
+    status: redelivery.isCompleted ? 'delivered' : redelivery.isStarted ? 'in_transit' : 'assigned',
+    createdAtStr: formatCreatedAt(redelivery.createdAt ?? ''),
+    completedAtStr: formatCreatedAt(redelivery.completedAt ?? ''),
+  };
+};
+
+// Assemble one gateway refund attempt. Dates keep the time, since refunds can move
+// through several statuses on the same day.
+const toRefund = (refund: ApiRefund): RmaRefund => ({
+  id: refund.id,
+  reference: refund.reference,
+  gatewayRefundId: refund.refundTransactionNumber ?? '',
+  channel: refund.channel ?? '',
+  transactionReference: refund.transactionReference ?? '',
+  itemsAmount: refund.itemsAmount ?? 0,
+  shippingAmount: refund.shippingAmount ?? 0,
+  taxAmount: refund.taxAmount ?? 0,
+  taxRate: refund.taxRate ?? 0,
+  amount: refund.amount ?? 0,
+  status: refund.status,
+  gatewayStatus: refund.gatewayStatus ?? '',
+  failureReason: refund.failureReason ?? '',
+  createdAtStr: formatCreatedAt(refund.createdAt),
+  submittedAtStr: formatCreatedAt(refund.submittedAt ?? ''),
+  processedAtStr: formatCreatedAt(refund.processedAt ?? ''),
+  failedAtStr: formatCreatedAt(refund.failedAt ?? ''),
+  updatedAtStr: formatCreatedAt(refund.updatedAt ?? ''),
+});
+
+// Newest attempt first, so the current refund leads the list.
+const toRefunds = (refunds: ApiRefund[] | undefined): RmaRefund[] =>
+  [...(refunds ?? [])]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .map(toRefund);
 
 // Map one GET /product_returns row (product_return:read) to the view model.
 // Each return line embeds its product and selected variant, and the return now
@@ -156,5 +205,9 @@ export const mapApiProductReturn = (api: ApiProductReturn): RmaItem => {
     itemCount,
     lines,
     order,
+    totalToBeRefunded: api.totalToBeRefunded ?? null,
+    completedAtStr: formatCreatedAt(api.completedAt ?? ''),
+    completedByName: [api.completedBy?.firstName, api.completedBy?.lastName].filter(Boolean).join(' '),
+    refunds: toRefunds(api.refunds),
   };
 };

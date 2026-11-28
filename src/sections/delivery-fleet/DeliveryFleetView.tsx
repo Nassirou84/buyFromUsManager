@@ -3,14 +3,16 @@ import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from '@/components/lucide-icon';
-import { Courier, CourierStatus, DispatchOrder, RouteStop } from './types';
+import { CollectionReturn, Courier, CourierStatus, DispatchOrder, RouteStop } from './types';
 import { AddDriverModal, NewDriverPayload } from './modals/AddDriverModal';
 import useCreateDriver from '@/api/user/create-driver';
 import useGetDrivers, { ApiDriver, GET_DRIVERS_QUERY_KEY } from '@/api/user/get-drivers';
 import useGetOrdersAwaitingDelivery, { GET_ORDERS_AWAITING_DELIVERY_QUERY_KEY } from '@/api/order/get-orders-awaiting-delivery';
 import useBatchAssignDelivery from '@/api/order/batch-assign-delivery';
+import useBatchAssignReturnCollection from '@/api/order/batch-assign-return-collection';
 import useGetAssignDeliveries, { GET_ASSIGN_DELIVERIES_QUERY_KEY } from '@/api/order/get-assign-deliveries';
 import { ApiOrder } from '@/api/user/get-customer-orders';
+import { GET_PRODUCT_RETURNS_QUERY_KEY, type ApiProductReturn } from '@/api/returns/get-product-returns';
 
 interface DeliveryFleetViewProps {
   couriers: Courier[];
@@ -59,6 +61,7 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
   const queryClient = useQueryClient();
   const { mutate: createDriver, isPending: isCreatingDriver } = useCreateDriver();
   const { mutate: batchAssignDelivery, isPending: isBatchAssigning } = useBatchAssignDelivery();
+  const { mutate: batchAssignReturnCollection, isPending: isAssigningReturns } = useBatchAssignReturnCollection();
   const { data: driversData } = useGetDrivers();
   const { data: awaitingData } = useGetOrdersAwaitingDelivery();
   const [selectedCourierId, setSelectedCourierId] = useState<string>(couriers[0]?.id || '');
@@ -68,6 +71,9 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
   const [isAutoAssigning, setIsAutoAssigning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isAddDriverOpen, setIsAddDriverOpen] = useState(false);
+  // Initiated returns waiting to be collected, and which of them are selected.
+  const [collectionReturns, setCollectionReturns] = useState<CollectionReturn[]>([]);
+  const [selectedReturnIds, setSelectedReturnIds] = useState<Set<string>>(new Set());
 
   const selectedCourier = couriers.find((c) => c.id === selectedCourierId) || couriers[0];
   // Deliveries assigned to the selected courier, filtered by the itinerary toolbar.
@@ -76,9 +82,19 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
     itineraryFilter === 'completed' ? d.isCompleted : !d.isCompleted
   );
 
+  // Return stops have no assignOrder: a pickup (return_collection) and the send-back of a
+  // rejected item (redelivery_return_item) both take the customer and address from the
+  // order the return belongs to.
+  const isReturnCollection = (d: (typeof itineraryDeliveries)[number]) => d.type === 'return_collection';
+  const isReturnRedelivery = (d: (typeof itineraryDeliveries)[number]) => d.type === 'redelivery_return_item';
+  const stopContact = (d: (typeof itineraryDeliveries)[number]) =>
+    isReturnCollection(d) || isReturnRedelivery(d) ? d.productReturn?.returnOrder : d.assignOrder;
+
   // Group deliveries that share the same address so multi-order stops show together.
-  const deliveryAddress = (d: (typeof itineraryDeliveries)[number]) =>
-    [d.assignOrder?.street, d.assignOrder?.city, d.assignOrder?.state].filter(Boolean).join(', ');
+  const deliveryAddress = (d: (typeof itineraryDeliveries)[number]) => {
+    const contact = stopContact(d);
+    return [contact?.street, contact?.city, contact?.state].filter(Boolean).join(', ');
+  };
   const itineraryGroups = itineraryDeliveries.reduce<
     { key: string; address: string; deliveries: typeof itineraryDeliveries }[]
   >((groups, delivery) => {
@@ -140,6 +156,104 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [awaitingData]);
+
+  // Initiated returns from the same endpoint: the pickup address is the order's
+  // delivery address, where the customer hands the parcel back.
+  const mapReturnToCollection = (ret: ApiProductReturn): CollectionReturn => {
+    const order = ret.returnOrder;
+    return {
+      id: ret.uid,
+      orderRef: order?.uid ?? '',
+      customerName: order?.fullName || ret.email,
+      phone: order?.phone ?? '',
+      address: [order?.street, order?.city, order?.state, order?.country].filter(Boolean).join(', '),
+      itemsCount: (ret.returnItems ?? []).reduce((n, item) => n + (item.quantity ?? 0), 0),
+      refundType: ret.refundtype,
+      createdAtStr: ret.createdAt
+        ? new Date(ret.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : '',
+    };
+  };
+
+  // Seed the collection block from the live awaiting-collection returns once they load,
+  // dropping any selection for returns that are no longer listed.
+  useEffect(() => {
+    if (awaitingData?.returns) {
+      const next = awaitingData.returns.map(mapReturnToCollection);
+      setCollectionReturns(next);
+      setSelectedReturnIds((prev) => new Set(next.filter((r) => prev.has(r.id)).map((r) => r.id)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awaitingData]);
+
+  const handleToggleSelectReturn = (returnId: string) => {
+    setSelectedReturnIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(returnId)) next.delete(returnId);
+      else next.add(returnId);
+      return next;
+    });
+  };
+
+  // Assign the selected return collections to the batch courier. Same pattern as the
+  // order batch: update the block right away, then let the server data win on refetch.
+  const handleAssignReturns = () => {
+    const selected = collectionReturns.filter((r) => selectedReturnIds.has(r.id));
+    if (selected.length === 0 || !batchCourier) {
+      toast.error(t('fleet_toast_no_return_selection'));
+      return;
+    }
+
+    batchAssignReturnCollection(
+      {
+        driver_id: batchCourier.id,
+        returns: selected.map((r) => ({ uid: r.id })),
+      },
+      {
+        onSuccess: ({ processed }) => {
+          // Returns the backend skipped (no longer initiated, or already assigned) leave
+          // the block too: the refetch below no longer lists them either way.
+          setCollectionReturns((prev) => prev.filter((r) => !selectedReturnIds.has(r.id)));
+          setSelectedReturnIds(new Set());
+          if (processed > 0) {
+            onUpdateCouriers(
+              couriers.map((c) =>
+                c.id === batchCourier.id
+                  ? {
+                      ...c,
+                      status: 'En Route' as const,
+                      currentStops: c.currentStops + processed,
+                      nextStopEta: t('fleet_assigned_stops', { count: processed }),
+                    }
+                  : c
+              )
+            );
+          }
+          queryClient.invalidateQueries({ queryKey: [GET_ORDERS_AWAITING_DELIVERY_QUERY_KEY] });
+          queryClient.invalidateQueries({ queryKey: [GET_DRIVERS_QUERY_KEY] });
+          queryClient.invalidateQueries({ queryKey: [GET_ASSIGN_DELIVERIES_QUERY_KEY] });
+          queryClient.invalidateQueries({ queryKey: [GET_PRODUCT_RETURNS_QUERY_KEY] });
+          if (processed > 0) {
+            toast.success(t('fleet_toast_returns_assigned', { count: processed, name: batchCourier.name }));
+          }
+          if (processed < selected.length) {
+            toast.info(t('fleet_toast_returns_skipped', { count: selected.length - processed }));
+          }
+        },
+        onError: (error) => {
+          // Keep the selection so the admin can retry.
+          const code = (error as { error?: unknown } | null)?.error;
+          toast.error(
+            t(
+              code === 'driver_not_found' || code === 'user_is_not_driver'
+                ? 'fleet_toast_returns_invalid_driver'
+                : 'fleet_toast_returns_failed'
+            )
+          );
+        },
+      }
+    );
+  };
 
   const handleToggleSelectOrder = (orderId: string) => {
     onUpdateDispatchOrders(
@@ -661,6 +775,98 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
             </div>
           </div>
 
+          {/* Returns awaiting collection (initiated, no courier assigned yet) */}
+          <div className={`${CARD} p-4 flex flex-col gap-4`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Icon name="assignment_return" className="text-[20px] text-[#004ac6] dark:text-blue-400" />
+                <span className="text-[15px] text-[#0b1c30] dark:text-white font-bold">{t('fleet_returns_title')}</span>
+                <span className="text-[11px] text-[#004ac6] dark:text-blue-300 font-bold bg-[#dae2fd] dark:bg-blue-950 px-2.5 py-0.5 rounded-full">
+                  {t('fleet_returns_awaiting', { count: awaitingData?.totalReturns ?? collectionReturns.length })}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5 bg-[#eff4ff] dark:bg-slate-800 px-2.5 py-1.5 rounded-lg">
+                <span className="text-[11px] text-[#0b1c30] dark:text-white font-semibold">
+                  {t('fleet_selected', { count: selectedReturnIds.size })}
+                </span>
+                <span className="text-[#737686]">→</span>
+                <button
+                  onClick={handleAssignReturns}
+                  disabled={isAssigningReturns || selectedReturnIds.size === 0}
+                  className="px-2.5 py-0.5 bg-[#2563eb] text-white rounded text-[11px] hover:bg-[#004ac6] transition-colors font-semibold disabled:opacity-60"
+                  type="button"
+                >
+                  {isAssigningReturns
+                    ? t('fleet_assigning')
+                    : t('fleet_returns_assign_to', { name: batchCourier?.name ?? '' })}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              {collectionReturns.length === 0 ? (
+                <div className="p-8 text-center text-[#565e74] dark:text-slate-400 flex flex-col items-center gap-2 bg-[#eff4ff]/60 dark:bg-slate-800/60 rounded-lg">
+                  <Icon name="task_alt" className="text-[36px] text-[#2563eb]" />
+                  <span className="font-bold text-[#0b1c30] dark:text-white">{t('fleet_returns_empty')}</span>
+                  <span className="text-xs">{t('fleet_returns_empty_desc')}</span>
+                </div>
+              ) : (
+                collectionReturns.map((ret) => (
+                  <label
+                    key={ret.id}
+                    className="p-3 bg-[#eff4ff]/60 dark:bg-slate-800/60 hover:bg-[#eff4ff] dark:hover:bg-slate-800 rounded-lg flex items-start gap-2.5 transition-colors border border-transparent hover:border-[#2563eb]/20 cursor-pointer"
+                  >
+                    <input
+                      checked={selectedReturnIds.has(ret.id)}
+                      onChange={() => handleToggleSelectReturn(ret.id)}
+                      className="mt-1 rounded accent-[#2563eb] cursor-pointer w-4 h-4"
+                      type="checkbox"
+                    />
+                    <div className="flex flex-col min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[13px] font-bold text-[#0b1c30] dark:text-white">{ret.id}</span>
+                        <span className="px-1.5 py-0.5 text-[10px] rounded uppercase font-semibold bg-[#dae2fd] text-[#004ac6] dark:bg-blue-950 dark:text-blue-300">
+                          {t('fleet_returns_pickup')}
+                        </span>
+                        {ret.customerName && (
+                          <span className="text-[#565e74] dark:text-slate-400 text-[11px]">• {ret.customerName}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-[#565e74] dark:text-slate-400 text-[12px] mt-1">
+                        {ret.address && (
+                          <span className="flex items-center gap-1">
+                            <Icon name="pin_drop" className="text-[14px]" />
+                            {ret.address}
+                          </span>
+                        )}
+                        {ret.phone && (
+                          <span className="flex items-center gap-1">
+                            <Icon name="call" className="text-[14px]" />
+                            {ret.phone}
+                          </span>
+                        )}
+                        <span>{t('fleet_returns_items', { count: ret.itemsCount })}</span>
+                        {ret.orderRef && <span>{t('fleet_returns_order', { order: ret.orderRef })}</span>}
+                        {ret.createdAtStr && (
+                          <span className="flex items-center gap-1">
+                            <Icon name="schedule" className="text-[14px]" />
+                            {t('fleet_returns_requested', { time: ret.createdAtStr })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </label>
+                ))
+              )}
+              {(awaitingData?.totalReturns ?? 0) > collectionReturns.length && collectionReturns.length > 0 && (
+                <span className="text-[11px] text-[#565e74] dark:text-slate-400 px-1">
+                  {t('fleet_returns_showing', { count: collectionReturns.length, total: awaitingData?.totalReturns ?? 0 })}
+                </span>
+              )}
+            </div>
+          </div>
+
           {/* Live route & multi-drop timeline */}
           {selectedCourier && (
             <div className={`${CARD} p-4 flex flex-col gap-4`}>
@@ -742,7 +948,14 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
 
                         <div className="flex flex-col divide-y divide-[#e5eeff]/70 dark:divide-slate-700/50">
                           {group.deliveries.map((delivery) => {
-                            const order = delivery.assignOrder;
+                            const isPickup = isReturnCollection(delivery);
+                            const isRedelivery = isReturnRedelivery(delivery);
+                            const isReturnStop = isPickup || isRedelivery;
+                            const order = stopContact(delivery);
+                            const productReturn = delivery.productReturn;
+                            const returnItem = delivery.productReturnItem;
+                            // Customer shown on the stop: the order's recipient, else the return's email.
+                            const recipient = order?.fullName || (isReturnStop ? productReturn?.email : null);
                             // The driver has picked up this stop and is on the way (not yet delivered).
                             const isCurrentTrip = !!delivery.isStarted && !delivery.isCompleted;
                             const startedAt = delivery.startedAt
@@ -779,7 +992,17 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                                   }`}
                                 >
                                   <Icon
-                                    name={delivery.isCompleted ? 'check' : isCurrentTrip ? 'navigation' : 'local_shipping'}
+                                    name={
+                                      delivery.isCompleted
+                                        ? 'check'
+                                        : isCurrentTrip
+                                        ? 'navigation'
+                                        : isPickup
+                                        ? 'assignment_return'
+                                        : isRedelivery
+                                        ? 'send'
+                                        : 'local_shipping'
+                                    }
                                     className="text-[16px]"
                                   />
                                 </div>
@@ -788,10 +1011,30 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                                   <div className="flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       <span className="text-[13px] font-bold text-[#0b1c30] dark:text-white truncate">
-                                        {order?.fullName || t('fleet_itinerary_no_recipient')}
+                                        {recipient || t('fleet_itinerary_no_recipient')}
                                       </span>
-                                      {order?.uid && (
+                                      {isPickup && (
+                                        <span className="px-1.5 py-0.5 text-[10px] rounded uppercase font-semibold bg-[#004ac6] text-white flex items-center gap-0.5">
+                                          <Icon name="assignment_return" className="text-[11px]" />
+                                          {t('fleet_returns_pickup')}
+                                        </span>
+                                      )}
+                                      {isRedelivery && (
+                                        <span className="px-1.5 py-0.5 text-[10px] rounded uppercase font-semibold bg-[#943700] text-white flex items-center gap-0.5">
+                                          <Icon name="send" className="text-[11px]" />
+                                          {t('fleet_returns_send_back')}
+                                        </span>
+                                      )}
+                                      {isReturnStop && productReturn?.uid && (
                                         <span className="px-1.5 py-0.5 bg-[#dae2fd] text-[#131b2e] text-[11px] rounded font-mono">
+                                          {productReturn.uid}
+                                        </span>
+                                      )}
+                                      {order?.uid && (
+                                        <span
+                                          className="px-1.5 py-0.5 bg-[#dae2fd] text-[#131b2e] text-[11px] rounded font-mono"
+                                          title={isReturnStop ? t('fleet_itinerary_return_order') : undefined}
+                                        >
                                           {order.uid}
                                         </span>
                                       )}
@@ -803,16 +1046,22 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                                     </div>
                                     {delivery.isCompleted ? (
                                       <span className="px-1.5 py-0.5 bg-[#dae2fd] text-[#004ac6] text-[11px] rounded font-semibold whitespace-nowrap">
-                                        {t('fleet_itinerary_completed')}
+                                        {t(
+                                          isPickup
+                                            ? 'fleet_itinerary_collected'
+                                            : isRedelivery
+                                            ? 'fleet_itinerary_returned_to_customer'
+                                            : 'fleet_itinerary_completed'
+                                        )}
                                       </span>
                                     ) : isCurrentTrip ? (
                                       <span className="px-1.5 py-0.5 bg-[#004ac6] text-white text-[11px] rounded font-semibold whitespace-nowrap flex items-center gap-1">
                                         <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
-                                        {t('fleet_itinerary_current_trip')}
+                                        {t(isPickup ? 'fleet_itinerary_pickup_in_progress' : 'fleet_itinerary_current_trip')}
                                       </span>
                                     ) : (
                                       <span className="px-1.5 py-0.5 bg-[#ffdbcd] text-[#943700] text-[11px] rounded font-semibold whitespace-nowrap">
-                                        {t('fleet_itinerary_out_for_delivery')}
+                                        {t(isPickup ? 'fleet_itinerary_awaiting_pickup' : 'fleet_itinerary_out_for_delivery')}
                                       </span>
                                     )}
                                   </div>
@@ -840,10 +1089,48 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                                     {delivery.isCompleted && completedAt && (
                                       <span className="flex items-center gap-1 text-[#2563eb] dark:text-blue-400 font-semibold">
                                         <Icon name="task_alt" className="text-[14px]" />
-                                        {t('fleet_itinerary_delivered_at', { time: completedAt })}
+                                        {t(
+                                          isPickup
+                                            ? 'fleet_itinerary_collected_at'
+                                            : isRedelivery
+                                            ? 'fleet_itinerary_returned_at'
+                                            : 'fleet_itinerary_delivered_at',
+                                          { time: completedAt }
+                                        )}
                                       </span>
                                     )}
                                   </div>
+
+                                  {/* The rejected item the driver brings back to the customer. */}
+                                  {isRedelivery && returnItem && (
+                                    <div className="flex items-center flex-wrap gap-x-2 gap-y-1 mt-1 text-[11px] text-[#565e74] dark:text-slate-400">
+                                      <span className="flex items-center gap-1 min-w-0">
+                                        <Icon name="inventory" className="text-[13px] flex-shrink-0" />
+                                        <span className="font-semibold text-[#0b1c30] dark:text-white truncate">
+                                          {returnItem.orderItem?.product?.title || t('rma_item_untitled')}
+                                        </span>
+                                        {returnItem.quantity != null && (
+                                          <span>{t('rma_qty_short', { count: returnItem.quantity })}</span>
+                                        )}
+                                      </span>
+                                      {returnItem.orderItem?.productSerialNumber && (
+                                        <span className="px-1.5 py-0.5 bg-[#dae2fd] text-[#131b2e] rounded font-mono">
+                                          {returnItem.orderItem.productSerialNumber}
+                                        </span>
+                                      )}
+                                      <span className="px-1.5 py-0.5 bg-[#ffdad6] text-[#93000a] rounded font-semibold">
+                                        {t('fleet_itinerary_return_rejected')}
+                                      </span>
+                                    </div>
+                                  )}
+
+                                  {/* The customer's note on the return, useful to the driver at pickup. */}
+                                  {isPickup && productReturn?.additionalDetails && (
+                                    <div className="flex items-start gap-1 mt-1 text-[11px] text-[#565e74] dark:text-slate-400">
+                                      <Icon name="notes" className="text-[13px] mt-px flex-shrink-0" />
+                                      <span className="italic">&quot;{productReturn.additionalDetails}&quot;</span>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             );

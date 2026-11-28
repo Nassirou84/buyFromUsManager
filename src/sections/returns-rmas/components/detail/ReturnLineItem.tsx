@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import useLocales from '@/locales/use-locales';
 import { Icon } from '@/components/lucide-icon';
 import { formatWithCurrency } from '@/utils/lodash';
-import { type ItemCondition, type ReturnItemDecision, type RmaLine } from '../../types';
+import { type ItemCondition, type ReturnItemDecision, type RmaLine, type RmaRedeliveryStatus } from '../../types';
 import { getReasonLabelKey } from '../../shared';
 import { ProductThumb } from '../common/ProductThumb';
 
@@ -46,6 +46,25 @@ const DECISIONS: {
   },
 ];
 
+// Send-back progress chip for a rejected item, by redelivery status.
+const REDELIVERY_STATUS: Record<RmaRedeliveryStatus, { labelKey: string; icon: string; className: string }> = {
+  assigned: {
+    labelKey: 'rma_send_back_status_assigned',
+    icon: 'schedule',
+    className: 'bg-[#dbe1ff] dark:bg-blue-950 text-[#004ac6] dark:text-blue-300',
+  },
+  in_transit: {
+    labelKey: 'rma_send_back_status_in_transit',
+    icon: 'local_shipping',
+    className: 'bg-[#ffdbcd] dark:bg-amber-900/40 text-[#943700] dark:text-amber-300',
+  },
+  delivered: {
+    labelKey: 'rma_send_back_status_delivered',
+    icon: 'check_circle',
+    className: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300',
+  },
+};
+
 // "Item match" is not a checkbox: it is confirmed with a button after the serial check.
 
 // Serials are compared ignoring case and whitespace, since they are often typed by hand.
@@ -59,6 +78,8 @@ interface ReturnLineItemProps {
   index: number;
   /** Show the condition / packaging workbench (once the parcel is collected). */
   showInspection: boolean;
+  /** The case is closed: the inspection and decision are shown read-only. */
+  isLocked?: boolean;
   /** An inspection save for this line is in flight. */
   isSaving?: boolean;
   onConditionSelect: (condition: ItemCondition) => void;
@@ -68,6 +89,10 @@ interface ReturnLineItemProps {
   onDecide: (decision: ReturnItemDecision) => void;
   /** Open the return slip for this item. */
   onPrintSlip: () => void;
+  /** A send-back call for this line is in flight. */
+  isSendingBack?: boolean;
+  /** Open the driver picker to bring this rejected item back to the customer. */
+  onSendBack: () => void;
 }
 
 // One returned line: image, title, variant, quantity, price, reason and the
@@ -76,12 +101,15 @@ export const ReturnLineItem: React.FC<ReturnLineItemProps> = ({
   line,
   index,
   showInspection,
+  isLocked = false,
   isSaving = false,
   onConditionSelect,
   onPackagingToggle,
   isDeciding = false,
   onDecide,
   onPrintSlip,
+  isSendingBack = false,
+  onSendBack,
 }) => {
   const { t } = useLocales();
   // Serial read off the returned item by the inspector. Kept local: there is no
@@ -98,10 +126,16 @@ export const ReturnLineItem: React.FC<ReturnLineItemProps> = ({
 
   // The line can only be saved once it is addressable on the backend, and the
   // endpoint needs a grade, so packaging checks unlock after a condition is picked.
-  const canSave = line.itemId !== undefined && !isSaving;
+  // Nothing can change once the case is closed.
+  const canSave = line.itemId !== undefined && !isSaving && !isLocked;
   const canTogglePackaging = canSave && line.condition !== null;
-  // Approve / reject only needs the line to be addressable on the backend.
-  const canDecide = line.itemId !== undefined && !isDeciding;
+  // Approve / reject only needs the line to be addressable on the backend. Once a
+  // rejected item is on its way back to the customer, the decision is final.
+  const canDecide = line.itemId !== undefined && !isDeciding && !isLocked && !line.redelivery;
+  // A rejected item can be sent back once, also after the case is closed.
+  const canSendBack =
+    line.itemId !== undefined && line.decision === 'rejected' && !line.redelivery && !isDeciding && !isSendingBack;
+  const redeliveryStatus = line.redelivery ? REDELIVERY_STATUS[line.redelivery.status] : null;
 
   // "Item match" is confirmed only when the returned item's serial equals the one
   // recorded on the order item. The comparison runs here first; the endpoint is only
@@ -228,7 +262,7 @@ export const ReturnLineItem: React.FC<ReturnLineItemProps> = ({
             {/* Per-item packaging & accessories check */}
             <div className="flex flex-col gap-1 pt-1.5">
               <span className={SUB_LABEL}>{t('rma_packaging_title')}</span>
-              {line.condition === null && (
+              {line.condition === null && !isLocked && (
                 <span className="text-[11px] text-[#565e74] dark:text-slate-400">
                   {t('rma_packaging_requires_condition')}
                 </span>
@@ -269,15 +303,19 @@ export const ReturnLineItem: React.FC<ReturnLineItemProps> = ({
                       <Icon name="check_circle" className="text-[14px]" />
                       {t('rma_item_match_confirmed')}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => onPackagingToggle('itemMatch', false)}
-                      disabled={!canTogglePackaging}
-                      className="text-[11px] font-semibold text-[#565e74] dark:text-slate-400 hover:text-[#0b1c30] dark:hover:text-white hover:underline disabled:opacity-60 disabled:cursor-not-allowed"
-                    >
-                      {t('rma_item_match_undo')}
-                    </button>
+                    {!isLocked && (
+                      <button
+                        type="button"
+                        onClick={() => onPackagingToggle('itemMatch', false)}
+                        disabled={!canTogglePackaging}
+                        className="text-[11px] font-semibold text-[#565e74] dark:text-slate-400 hover:text-[#0b1c30] dark:hover:text-white hover:underline disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        {t('rma_item_match_undo')}
+                      </button>
+                    )}
                   </div>
+                ) : isLocked ? (
+                  <span className="text-[11px] text-[#565e74] dark:text-slate-400">{t('rma_item_match_not_confirmed')}</span>
                 ) : hasOrderSerial ? (
                   <div className="flex flex-col gap-1.5 items-start">
                     <input
@@ -350,6 +388,45 @@ export const ReturnLineItem: React.FC<ReturnLineItemProps> = ({
                   );
                 })}
               </div>
+
+              {/* A rejected item goes back to the customer with a driver */}
+              {line.decision === 'rejected' && (
+                <div className="flex items-center gap-2 flex-wrap pt-1">
+                  {line.redelivery && redeliveryStatus ? (
+                    <>
+                      <span
+                        className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold ${redeliveryStatus.className}`}
+                      >
+                        <Icon name={redeliveryStatus.icon} className="text-[14px]" />
+                        {t(redeliveryStatus.labelKey)}
+                      </span>
+                      <span className="text-[11px] text-[#565e74] dark:text-slate-400">
+                        {line.redelivery.driverName
+                          ? t('rma_send_back_driver', { driver: line.redelivery.driverName })
+                          : t('rma_send_back_driver_unknown')}
+                        {line.redelivery.status === 'delivered' && line.redelivery.completedAtStr
+                          ? ` · ${line.redelivery.completedAtStr}`
+                          : line.redelivery.createdAtStr
+                            ? ` · ${line.redelivery.createdAtStr}`
+                            : ''}
+                      </span>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onSendBack}
+                      disabled={!canSendBack}
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-[#c3c6d7] dark:border-slate-600 text-[#0b1c30] dark:text-white hover:bg-[#eff4ff] dark:hover:bg-slate-700 text-[11px] font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <Icon
+                        name={isSendingBack ? 'progress_activity' : 'local_shipping'}
+                        className={`text-[14px] ${isSendingBack ? 'animate-spin' : ''}`}
+                      />
+                      {t('rma_send_back_btn')}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </>
         )}
