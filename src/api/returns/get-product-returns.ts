@@ -59,6 +59,8 @@ export interface ApiReturnOrderItem {
   unitPrice?: number;
   variant?: ApiVariant | null;
   variantLabel?: string | null;
+  // Serial number recorded at fulfillment (POST /order_items/add_serial_number).
+  productSerialNumber?: string | null;
 }
 
 // One returned line: how many of which order item, and why.
@@ -67,6 +69,25 @@ export interface ApiProductReturnItem {
   quantity?: number;
   reason?: string;
   orderItem?: ApiReturnOrderItem;
+  // Inspection result (PATCH /product-returns/uid/{uid}/item/{itemId}/condition).
+  itemCondition?: string | null;
+  itemControls?: string[] | null;
+  inspectedAt?: string | null;
+  // Per-item decision (POST /product-returns/item/{itemId}/approve | /reject). Only
+  // present once the backend adds `decision` / `decidedAt` to the product_return:read group.
+  decision?: string | null;
+  decidedAt?: string | null;
+  // Driver run bringing a rejected item back to the customer
+  // (POST /product-returns/item/{itemId}/send-back); null until sent back.
+  redelivery?: ApiReturnItemRedelivery | null;
+}
+
+export interface ApiReturnItemRedelivery {
+  driverName?: string;
+  isStarted?: boolean;
+  isCompleted?: boolean;
+  createdAt?: string | null;
+  completedAt?: string | null;
 }
 
 // The order the return belongs to. Now embedded under product_return:read with the
@@ -91,6 +112,51 @@ export interface ApiReturnOrder {
   deliveredAt?: string | null;
 }
 
+// Gateway refund lifecycle (App\Entity\Refund::STATUS_*). processed and failed are final;
+// needs_attention means the outcome is unknown and must be reconciled before any retry.
+export type ApiRefundStatus = 'pending' | 'processing' | 'processed' | 'failed' | 'needs_attention';
+
+// One gateway refund attempt for the return (App\Entity\Refund, product_return:read).
+// Amounts are in the main currency unit. A failed attempt stays as-is; a retry is a
+// new row with a new reference.
+export interface ApiRefund {
+  id?: number;
+  /** Our reference, unique per attempt (RF-<return uid>-<n>). */
+  reference: string;
+  /** Paystack refund id; null until the gateway accepted the request. */
+  refundTransactionNumber?: string | null;
+  provider?: string;
+  /** Channel of the original charge (card, mobile_money, ...). */
+  channel?: string;
+  /** Reference of the original gateway transaction being refunded. */
+  transactionReference?: string;
+  currency?: string;
+  itemsAmount: number;
+  shippingAmount: number;
+  taxAmount: number;
+  /** Tax rate (percent) of the original payment. */
+  taxRate?: number;
+  /** items + shipping + tax. */
+  amount: number;
+  reason?: string;
+  note?: string | null;
+  status: ApiRefundStatus;
+  /** Raw status last reported by the gateway. */
+  gatewayStatus?: string | null;
+  failureReason?: string | null;
+  createdAt: string;
+  submittedAt?: string | null;
+  processedAt?: string | null;
+  failedAt?: string | null;
+  updatedAt?: string | null;
+}
+
+// Admin who closed the case (User fields exposed to product_return:read).
+export interface ApiReturnUser {
+  firstName?: string | null;
+  lastName?: string | null;
+}
+
 // Shape of one item in GET /product_returns (normalizationContext product_return:read).
 export interface ApiProductReturn {
   id?: number;
@@ -102,6 +168,15 @@ export interface ApiProductReturn {
   additionalDetails: string | null;
   returnOrder?: ApiReturnOrder;
   returnItems?: ApiProductReturnItem[];
+  // Inspector note (POST /product-returns/uid/{uid}/add-note). Only present once the
+  // backend adds `returnNote` to the product_return:read group.
+  returnNote?: string | null;
+  // Set when the case is closed (POST /product-returns/{uid}/complete): the amount owed
+  // for the approved lines, when and by whom it was completed, and the gateway refunds.
+  totalToBeRefunded?: number | null;
+  completedAt?: string | null;
+  completedBy?: ApiReturnUser | null;
+  refunds?: ApiRefund[];
 }
 
 // API Platform admin collection: GET /product_returns (product_return:read).

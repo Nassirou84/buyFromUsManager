@@ -1,6 +1,6 @@
 import useLocales from '@/locales/use-locales';
 import React from 'react';
-import { Bus, CircleHelp, Cloud, ExternalLink, GalleryHorizontal, Package, PanelLeftClose, PanelLeftOpen, Settings, Tag, Truck, Undo2, UserCog, Users } from "lucide-react";
+import { Bus, CircleHelp, Cloud, ExternalLink, GalleryHorizontal, Package, PanelLeftClose, PanelLeftOpen, Settings, Star, Tag, Truck, Undo2, UserCog, Users } from "lucide-react";
 import Link from 'next/link';
 import { useIsSuperAdmin } from '@/auth/hooks';
 import useGetOrderSummary from '@/api/order/get-summary';
@@ -15,6 +15,7 @@ export type NavigationPath =
   | 'promotions-coupons'
   | 'banners-merchandising'
   | 'faqs'
+  | 'ratings'
   | 'users-roles'
   | 'platform-settings';
 
@@ -27,6 +28,7 @@ export const NAV_HREFS: Record<NavigationPath, string> = {
   'promotions-coupons': '/dashboard/promotions-coupons',
   'banners-merchandising': '/dashboard/banners-merchandising',
   'faqs': '/dashboard/faqs',
+  'ratings': '/dashboard/ratings',
   'users-roles': '/dashboard/users-roles',
   'platform-settings': '/dashboard/platform-settings',
 };
@@ -45,8 +47,8 @@ const NAV_SECTIONS: {
     items: [
       { key: 'catalog-scraping', labelKey: 'nav_catalog_scraping', icon: Package },
       { key: 'orders-fulfillment', labelKey: 'nav_orders_fulfillment', icon: Truck },
-      { key: 'returns-rmas', labelKey: 'nav_returns_rmas', icon: Undo2 },
       { key: 'delivery-fleet', labelKey: 'nav_delivery_fleet', icon: Bus },
+      { key: 'returns-rmas', labelKey: 'nav_returns_rmas', icon: Undo2 },
       { key: 'store-customers', labelKey: 'nav_store_customers', icon: Users },
     ],
   },
@@ -56,6 +58,7 @@ const NAV_SECTIONS: {
       { key: 'promotions-coupons', labelKey: 'nav_promotions_coupons', icon: Tag },
       { key: 'banners-merchandising', labelKey: 'nav_banners_merchandising', icon: GalleryHorizontal },
       { key: 'faqs', labelKey: 'nav_faqs', icon: CircleHelp },
+      { key: 'ratings', labelKey: 'nav_ratings', icon: Star },
     ],
   },
   {
@@ -95,9 +98,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Header Branding */}
         <div className={`p-5 flex items-center ${collapsed ? 'justify-center' : 'justify-between'} border-b border-[#f0f4ff] dark:border-slate-800`}>
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#004ac6] flex items-center justify-center text-white font-bold text-lg shadow-sm">
-              F
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.svg" alt="Flot Boutique" className="w-8 h-8 rounded-lg shadow-sm object-contain shrink-0" />
             {!collapsed && (
               <div className="flex flex-col">
                 <span className="font-bold text-[17px] text-[#0b1c30] dark:text-white tracking-tight leading-tight">

@@ -15,6 +15,7 @@ interface BatchAssignDeliveryResponse {
 
 // POST /admin/batch-assign-delivery (HOST_API already includes /api) — assigns the given
 // out_for_delivery orders to a driver. Returns how many orders were actually processed.
+// Return pickups go through batch-assign-return-collection instead.
 export const batchAssignDelivery = async (
   payload: BatchAssignDeliveryPayload,
 ): Promise<BatchAssignDeliveryResponse> => {

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Lock,
   Bell,
   User,
   UserPlus,
@@ -235,6 +236,7 @@ const ICONS: Record<string, LucideIcon> = {
   link: Link,
   local_shipping: Truck,
   microbiology: Microscope,
+  lock: Lock,
   lock_reset: RotateCcw,
   mark_email_read: MailCheck,
   north_east: ArrowUpRight,

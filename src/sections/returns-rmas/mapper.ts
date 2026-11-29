@@ -1,5 +1,22 @@
-import { ApiProductReturn, ApiProductReturnItem, ApiReturnOrder } from '@/api/returns/get-product-returns';
-import { RmaItem, RmaLine, RmaOrder } from './types';
+import type {
+  ApiProductReturn,
+  ApiProductReturnItem,
+  ApiRefund,
+  ApiReturnItemRedelivery,
+  ApiReturnOrder,
+} from '@/api/returns/get-product-returns';
+import {
+  ITEM_CONDITIONS,
+  PACKAGING_CONTROL_CODES,
+  type ItemCondition,
+  type PackagingCheck,
+  type ReturnItemDecision,
+  type RmaItem,
+  type RmaLine,
+  type RmaOrder,
+  type RmaRedelivery,
+  type RmaRefund,
+} from './types';
 
 // Format the backend ISO timestamp to a short, locale-neutral label for the list.
 const formatCreatedAt = (iso: string): string => {
@@ -49,6 +66,24 @@ const toOrder = (order: ApiReturnOrder | undefined): RmaOrder | null => {
   };
 };
 
+// Only accept the grade codes this UI knows; anything else reads as "not graded".
+const toCondition = (value?: string | null): ItemCondition | null =>
+  ITEM_CONDITIONS.includes(value as ItemCondition) ? (value as ItemCondition) : null;
+
+// Only accept the decision codes this UI knows; anything else reads as "undecided".
+const toDecision = (value?: string | null): ReturnItemDecision | null =>
+  value === 'approved' || value === 'rejected' ? value : null;
+
+// itemControls lists the checks that passed; every other check is unticked.
+const toPackagingCheck = (controls?: string[] | null): PackagingCheck => {
+  const passed = new Set(controls ?? []);
+  return {
+    packagingKept: passed.has(PACKAGING_CONTROL_CODES.packagingKept),
+    returnCauseChecked: passed.has(PACKAGING_CONTROL_CODES.returnCauseChecked),
+    itemMatch: passed.has(PACKAGING_CONTROL_CODES.itemMatch),
+  };
+};
+
 // Assemble one return line from the embedded orderItem. The product cover is the
 // "return image"; the selected variant carries its own label and photo.
 const toLine = (item: ApiProductReturnItem): RmaLine => {
@@ -58,7 +93,9 @@ const toLine = (item: ApiProductReturnItem): RmaLine => {
   const variantImage = typeof variant?.image === 'string' ? variant.image : '';
 
   return {
+    itemId: item.id,
     title: product?.title ?? '',
+    slug: product?.slug ?? undefined,
     productImage: product?.coverImage ?? '',
     variantImage,
     variantLabel: orderItem?.variantLabel ?? '',
@@ -66,14 +103,54 @@ const toLine = (item: ApiProductReturnItem): RmaLine => {
     quantity: item.quantity ?? 0,
     unitPrice: orderItem?.unitPrice ?? product?.actualPrice ?? 0,
     reason: item.reason ?? '',
-    condition: 'Pristine / Grade A',
-    packagingCheck: {
-      packagingKept: false,
-      returnCauseChecked: false,
-      itemMatch: false,
-    },
+    sku: product?.uid ?? '',
+    orderSerialNumber: orderItem?.productSerialNumber?.trim() ?? '',
+    condition: toCondition(item.itemCondition),
+    packagingCheck: toPackagingCheck(item.itemControls),
+    decision: toDecision(item.decision),
+    redelivery: toRedelivery(item.redelivery),
   };
 };
+
+// Send-back state of a rejected item, from its redelivery assignment.
+const toRedelivery = (redelivery?: ApiReturnItemRedelivery | null): RmaRedelivery | null => {
+  if (!redelivery) return null;
+  return {
+    driverName: redelivery.driverName ?? '',
+    status: redelivery.isCompleted ? 'delivered' : redelivery.isStarted ? 'in_transit' : 'assigned',
+    createdAtStr: formatCreatedAt(redelivery.createdAt ?? ''),
+    completedAtStr: formatCreatedAt(redelivery.completedAt ?? ''),
+  };
+};
+
+// Assemble one gateway refund attempt. Dates keep the time, since refunds can move
+// through several statuses on the same day.
+const toRefund = (refund: ApiRefund): RmaRefund => ({
+  id: refund.id,
+  reference: refund.reference,
+  gatewayRefundId: refund.refundTransactionNumber ?? '',
+  channel: refund.channel ?? '',
+  transactionReference: refund.transactionReference ?? '',
+  itemsAmount: refund.itemsAmount ?? 0,
+  shippingAmount: refund.shippingAmount ?? 0,
+  taxAmount: refund.taxAmount ?? 0,
+  taxRate: refund.taxRate ?? 0,
+  amount: refund.amount ?? 0,
+  status: refund.status,
+  gatewayStatus: refund.gatewayStatus ?? '',
+  failureReason: refund.failureReason ?? '',
+  createdAtStr: formatCreatedAt(refund.createdAt),
+  submittedAtStr: formatCreatedAt(refund.submittedAt ?? ''),
+  processedAtStr: formatCreatedAt(refund.processedAt ?? ''),
+  failedAtStr: formatCreatedAt(refund.failedAt ?? ''),
+  updatedAtStr: formatCreatedAt(refund.updatedAt ?? ''),
+});
+
+// Newest attempt first, so the current refund leads the list.
+const toRefunds = (refunds: ApiRefund[] | undefined): RmaRefund[] =>
+  [...(refunds ?? [])]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .map(toRefund);
 
 // Map one GET /product_returns row (product_return:read) to the view model.
 // Each return line embeds its product and selected variant, and the return now
@@ -108,7 +185,7 @@ export const mapApiProductReturn = (api: ApiProductReturn): RmaItem => {
     slaRemaining: '',
     status: api.status,
     bay: '',
-    condition: 'Pristine / Grade A',
+    condition: 'grade_a',
     packagingCheck: {
       packagingKept: false,
       returnCauseChecked: false,
@@ -122,11 +199,15 @@ export const mapApiProductReturn = (api: ApiProductReturn): RmaItem => {
     reimbursementTotal: returnedValue,
     payoutDestination: '',
     isStoreCreditBonusApplied: false,
-    auditNotes: [],
+    inspectorNote: api.returnNote?.trim() ?? '',
     refundType: api.refundtype,
     createdAtStr: formatCreatedAt(api.createdAt),
     itemCount,
     lines,
     order,
+    totalToBeRefunded: api.totalToBeRefunded ?? null,
+    completedAtStr: formatCreatedAt(api.completedAt ?? ''),
+    completedByName: [api.completedBy?.firstName, api.completedBy?.lastName].filter(Boolean).join(' '),
+    refunds: toRefunds(api.refunds),
   };
 };

@@ -94,6 +94,8 @@ export const Header: React.FC<HeaderProps> = ({
         return t('breadcrumb_banners_merchandising');
       case 'faqs':
         return t('breadcrumb_faqs');
+      case 'ratings':
+        return t('breadcrumb_ratings');
       case 'users-roles':
         return t('breadcrumb_users_roles');
       case 'platform-settings':

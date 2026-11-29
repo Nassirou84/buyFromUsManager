@@ -16,6 +16,37 @@ export interface AssignDeliveryOrder {
   estimatedDeliveryAt?: string | null;
 }
 
+// AssignDelivery.type: a regular delivery, a return pickup from the customer, or the
+// redelivery of a returned item.
+export type AssignDeliveryType = 'delivery' | 'return_collection' | 'redelivery_return_item';
+
+// The product return fields exposed through assignDelivery:driver (return_collection and
+// redelivery_return_item stops). `returnOrder` carries the customer's contact and the
+// pickup / drop-off address.
+export interface AssignDeliveryReturn {
+  uid?: string | null;
+  status?: string | null;
+  email?: string | null;
+  createdAt?: string | null;
+  refundtype?: 'refund' | 'credit' | null;
+  /** The customer's note on the return. */
+  additionalDetails?: string | null;
+  returnOrder?: AssignDeliveryOrder | null;
+}
+
+// The rejected item a redelivery_return_item stop brings back to the customer.
+export interface AssignDeliveryReturnItem {
+  id?: number;
+  quantity?: number | null;
+  reason?: string | null;
+  itemCondition?: string | null;
+  decision?: string | null;
+  orderItem?: {
+    product?: { title?: string | null } | null;
+    productSerialNumber?: string | null;
+  } | null;
+}
+
 export interface ApiAssignDelivery {
   id: number;
   createdAt?: string | null;
@@ -25,7 +56,13 @@ export interface ApiAssignDelivery {
   isCompleted: boolean;
   // The driver has started this trip but not yet completed it.
   isStarted?: boolean | null;
+  /** Null on rows created before types existed: treat as "delivery". */
+  type?: AssignDeliveryType | null;
   assignOrder?: AssignDeliveryOrder | null;
+  /** Set on return_collection and redelivery_return_item stops (assignOrder is null there). */
+  productReturn?: AssignDeliveryReturn | null;
+  /** Set on redelivery_return_item stops: the rejected item going back to the customer. */
+  productReturnItem?: AssignDeliveryReturnItem | null;
 }
 
 // GET /driver/{driver}/assign-deliveries (HOST_API already includes /api) — the API Platform
