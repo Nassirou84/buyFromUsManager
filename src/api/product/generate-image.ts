@@ -1,16 +1,40 @@
 import axios from '@/utils/axios';
-import { useMutation, type UseMutationResult } from '@tanstack/react-query';
 
 export const IMAGE_ASPECT_RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'] as const;
 export type ImageAspectRatio = (typeof IMAGE_ASPECT_RATIOS)[number];
 
-export interface GenerateImageVars {
-  prompt: string;
+/** Showcase shot types; the backend holds the art direction of each (MetaAiService::IMAGE_STYLES). */
+export const IMAGE_STYLES = ['worn', 'specs', 'lifestyle', 'studio', 'detail'] as const;
+export type ImageStyle = (typeof IMAGE_STYLES)[number];
+
+/** `polish` cleans the source photo into the main image; `showcase` stages the product in a new shot. */
+export type ImageMode = 'polish' | 'showcase';
+
+export interface GenerateProductImageVars {
+  mode: ImageMode;
+  /** The photo to work from: an uploaded file, or a remote url the backend downloads. */
+  source: { file: File } | { url: string };
+  /**
+   * Showcase only: other photos of the same product (at most 3 are used), so the AI copies the real product
+   * instead of drawing it from memory (a new model would otherwise come out as an older one it knows).
+   */
+  references?: Array<{ file: File } | { url: string }>;
+  /** Required for showcase shots. */
+  style?: ImageStyle;
   aspectRatio?: ImageAspectRatio;
-  /** Reference images uploaded from the browser. */
-  files?: File[];
-  /** Remote reference images (e.g. scraped photos); the backend downloads them. At most 4 references in all. */
-  urls?: string[];
+  title?: string;
+  brand?: string;
+  category?: string;
+  subcategory?: string;
+  /**
+   * Product details already filled in (before generating), so the AI gets the exact model, colour, material and
+   * size right. Any text it draws on the image is written in French.
+   */
+  description?: string;
+  features?: string[];
+  /** "Name: value" lines: callouts on specs displays, facts for precision on other shots. */
+  specs?: string[];
+  instructions?: string;
 }
 
 export interface GeneratedImage {
@@ -19,8 +43,8 @@ export interface GeneratedImage {
   data: string;
 }
 
-export interface GenerateImageResponse {
-  images: GeneratedImage[];
+export interface GenerateProductImageResponse {
+  image: GeneratedImage;
   /** Any text the model returned alongside the image. */
   text: string | null;
 }
@@ -31,20 +55,43 @@ export interface GenerateImageError {
   message?: string | null;
 }
 
-export const generateImage = async ({ prompt, aspectRatio, files = [], urls = [] }: GenerateImageVars): Promise<GenerateImageResponse> => {
+// One image per call, so the page can show each result as soon as it is ready.
+export const generateProductImage = async ({
+  mode,
+  source,
+  references = [],
+  style,
+  aspectRatio,
+  title,
+  brand,
+  category,
+  subcategory,
+  description,
+  features = [],
+  specs = [],
+  instructions,
+}: GenerateProductImageVars): Promise<GenerateProductImageResponse> => {
   const fd = new FormData();
-  fd.append('prompt', prompt);
+  fd.append('mode', mode);
+  if ('file' in source) fd.append('image', source.file, source.file.name);
+  else fd.append('imageUrl', source.url);
+  references.forEach((ref) => {
+    if ('file' in ref) fd.append('referenceImages[]', ref.file, ref.file.name);
+    else fd.append('referenceUrls[]', ref.url);
+  });
+  if (style) fd.append('style', style);
   if (aspectRatio) fd.append('aspectRatio', aspectRatio);
-  files.forEach((file) => fd.append('images[]', file, file.name));
-  urls.forEach((url) => fd.append('imageUrls[]', url));
+  if (title) fd.append('title', title);
+  if (brand) fd.append('brand', brand);
+  if (category) fd.append('category', category);
+  if (subcategory) fd.append('subcategory', subcategory);
+  if (description) fd.append('description', description);
+  features.forEach((feature) => fd.append('features[]', feature));
+  specs.forEach((spec) => fd.append('specs[]', spec));
+  if (instructions) fd.append('instructions', instructions);
 
-  const response = await axios.post<GenerateImageResponse>('/gemini/generate-image', fd);
+  const response = await axios.post<GenerateProductImageResponse>('/meta-ai/generate-image', fd);
   return response.data;
 };
 
-export const useGenerateImage = (): UseMutationResult<GenerateImageResponse, GenerateImageError, GenerateImageVars> =>
-  useMutation({
-    mutationFn: generateImage,
-  });
-
-export default generateImage;
+export default generateProductImage;

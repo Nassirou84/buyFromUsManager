@@ -98,7 +98,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
     }
   };
 
-  const handleAddSubcategory = ({ name, description, markup }: NewSubcategoryValues) => {
+  const handleAddSubcategory = ({ name, description, markup, keywords }: NewSubcategoryValues): void => {
     if (!selectedCategory) {
       toast.error(t('noCategorySelected'));
       return;
@@ -111,6 +111,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
       description,
       category: actualCategory['@id'],
       markup,
+      keywords,
     };
     postSubcategory(newSub).then(() => {
       toast.success(t('subcategoryAdded'));
@@ -126,8 +127,8 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
   };
 
   const handleSaveEditSubcategory = (id: number, updatedSub: Partial<SubCategory>) => {
-    const { title, description, markup } = updatedSub;
-    updateSubcategory({ subcategoryId: id, data: { title, description, markup } })
+    const { title, description, markup, keywords } = updatedSub;
+    updateSubcategory({ subcategoryId: id, data: { title, description, markup, keywords } })
       .then(() => {
         toast.success(t('subcategoryUpdated'));
         setEditingSubId(null);

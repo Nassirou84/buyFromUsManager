@@ -42,6 +42,7 @@ interface Product {
   overallRatingsCounts?: number;
   customerSays?: string | null;
   features?: string[];
+  keywords?: string[];
   details?: ProductDetail[];
   slug?: string;
   actualPrice?: number;

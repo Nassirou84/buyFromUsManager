@@ -6,6 +6,8 @@ export interface SubCategory {
   productLength: number;
   createdAt: string;
   markup: number;
+  /** Default keywords (tags) a new product of this subcategory starts with. */
+  keywords?: string[];
 }
 
 export interface Category {

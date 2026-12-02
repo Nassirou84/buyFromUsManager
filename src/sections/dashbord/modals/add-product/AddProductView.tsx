@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import useLocales from '@/locales/use-locales';
@@ -10,10 +10,12 @@ import { GET_SUMMARY_QUERY_KEY } from '@/api/product/get-summary';
 import { useGetCategories } from '@/api/categories/get-all-categories';
 import { Marketplace, ProductCondition } from '../../types';
 import { ProductAddedFollowUp, isAutomobileCategory, type ProductAddedFollowUpProps } from '../related-products';
-import { MARKETPLACE_LABELS, STEP_ORDER, Step } from './constants';
+import { MARKETPLACE_LABELS, SIZE_TYPES, SizeType, STEP_ORDER, Step } from './constants';
 import { ExtrasStep } from './ExtrasStep';
 import { HelperMenu } from './HelperMenu';
-import { ImageGenerationModal } from './ImageGenerationModal';
+import { ImageGenerationModal, type GeneratedImagesResult } from './ImageGenerationModal';
+import { polishVariantImages } from './polish-variant-images';
+import { useAutoPolishUploads } from './use-auto-polish';
 import { ReviewStep } from './ReviewStep';
 import { SourceStep } from './SourceStep';
 import { Stepper } from './Stepper';
@@ -24,12 +26,14 @@ import generateProductContent from '@/api/product/generate-product-content';
 import generateProductFromTitle from '@/api/product/generate-product-from-title';
 import { ProductVariant } from '../../types';
 
-type AiVariant = { title?: string; name?: string; price?: number; image?: string };
+// `sourceIndex`: position, in the variants sent to the AI, of the variant this one was kept from.
+type AiVariant = { title?: string; name?: string; price?: number; image?: string; sourceIndex?: number };
 
 // AI generation refreshes variant content (titles) but must not clobber the price or
 // image the user already set, and the image coming back from the AI is ignored. Keep
-// each existing variant's price and image, matched by title first then by position,
-// falling back to the AI/usd price for genuinely new variants.
+// each existing variant's price and image, matched by `sourceIndex` (the AI may drop or
+// merge variants, so positions shift), else by title then position, falling back to the
+// AI/usd price for genuinely new variants.
 const mergeAiVariants = (
   generated: AiVariant[],
   existing: ProductVariant[],
@@ -38,8 +42,10 @@ const mergeAiVariants = (
   generated.map((v, i) => {
     const title = String(v.title ?? v.name ?? '');
     const prior =
-      existing.find((e) => e.title && e.title.trim().toLowerCase() === title.trim().toLowerCase()) ??
-      existing[i];
+      typeof v.sourceIndex === 'number'
+        ? existing[v.sourceIndex]
+        : existing.find((e) => e.title && e.title.trim().toLowerCase() === title.trim().toLowerCase()) ??
+          existing[i];
     return {
       id: `variant-${Date.now()}-${i}`,
       title,
@@ -89,6 +95,11 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
   const [aiLoading, setAiLoading] = useState(false);
   // The product just published, for the related-products / compatible-vehicles follow-up.
   const [imageGenOpen, setImageGenOpen] = useState(false);
+  const [polishingVariantIds, setPolishingVariantIds] = useState<string[]>([]);
+  // Bumped on each scrape, so a previous scrape's polishing results are dropped.
+  const polishRunRef = useRef(0);
+  // Variant images and product photos the admin uploads are polished by the AI as soon as they are picked.
+  const autoPolish = useAutoPolishUploads(setField);
   const [addedProduct, setAddedProduct] = useState<ProductAddedFollowUpProps['product']>(null);
   const { data: categories } = useGetCategories();
 
@@ -99,12 +110,50 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
 
   const backToCatalog = (): void => router.push(CATALOG_HREF);
 
+  // Each scraped variant image is downloaded and polished by the AI (resolution and shadows only, PNG/JPEG).
+  // A result only replaces the image if the admin has not changed it meanwhile; failures keep the original.
+  const polishScrapedVariantImages = (variants: ProductVariant[], productTitle: string): void => {
+    const run = ++polishRunRef.current;
+    const toPolish = variants
+      .filter((v) => v.image)
+      .map((v) => ({ id: v.id, url: v.image, title: [productTitle, v.title].filter(Boolean).join(' - ') }));
+    setPolishingVariantIds(toPolish.map((v) => v.id));
+    if (toPolish.length === 0) return;
+
+    void polishVariantImages(
+      toPolish,
+      (id, url, file) => {
+        if (run !== polishRunRef.current) return;
+        setField('variants', (prev) =>
+          prev.map((v) => (v.id === id && v.image === url ? { ...v, image: URL.createObjectURL(file), imageFile: file } : v)),
+        );
+      },
+      (id) => {
+        if (run !== polishRunRef.current) return;
+        setPolishingVariantIds((prev) => prev.filter((p) => p !== id));
+      },
+    ).then((failed) => {
+      if (run !== polishRunRef.current) return;
+      if (failed > 0) toast.error(t('variant_images_polish_failed', { count: failed }));
+      else toast.success(t('variant_images_polished', { count: toPolish.length }));
+    });
+  };
+
   const handleScrape = async () => {
     setScrapeError(false);
     setIsScraping(true);
     try {
       const url = sourceUrl.trim();
       const data = await scrapeProductUrl(url);
+      const variants: ProductVariant[] = (data.variants ?? []).map(
+        (v: { title?: string; name?: string; price?: number; image?: unknown }, i: number) => ({
+          id: `variant-${Date.now()}-${i}`,
+          title: String(v.title ?? v.name ?? ''),
+          price: Number(v.price ?? data.usdPrice ?? 0),
+          sourcePrice: Number(v.price ?? data.usdPrice ?? 0),
+          image: typeof v.image === 'string' && /^https?:\/\//.test(v.image) ? v.image : '',
+        }),
+      );
 
       patch({
         title: data.title ?? '',
@@ -128,15 +177,10 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
           .map((p) => ({ url: p.url })),
         details: (data.details ?? []).map((d: { type?: string; value?: string }) => ({ name: String(d.type ?? ''), value: String(d.value ?? '') })),
         features: data.features ?? [],
-        // Variant images from the scrape are intentionally ignored; the user adds them manually.
-        variants: (data.variants ?? []).map((v: { title?: string; name?: string; price?: number }, i: number) => ({
-          id: `variant-${Date.now()}-${i}`,
-          title: String(v.title ?? v.name ?? ''),
-          price: Number(v.price ?? data.usdPrice ?? 0),
-          sourcePrice: Number(v.price ?? data.usdPrice ?? 0),
-          image: '',
-        })),
+        // Scraped variant images show as is, then get swapped for their AI-polished version (below).
+        variants,
       });
+      polishScrapedVariantImages(variants, data.title ?? '');
       setDataFromScrape(data);
       setScrapedFrom({ url, sourceId: data.uid ?? String(data.id ?? '') });
       setStep('review');
@@ -148,6 +192,8 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
   };
 
   const handleManualStart = () => {
+    polishRunRef.current++;
+    setPolishingVariantIds([]);
     setScrapedFrom(null);
     setField('images', []);
     setField('details', []);
@@ -163,6 +209,14 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
 
   const handleSave = async () => {
     if (isSaving) return;
+    if (polishingVariantIds.length > 0 || autoPolish.polishingVariantIds.length > 0) {
+      toast.error(t('variant_images_still_polishing'));
+      return;
+    }
+    if (autoPolish.polishingImageUrls.length > 0) {
+      toast.error(t('product_images_still_polishing'));
+      return;
+    }
     if (values.sizeSupport && !values.sizeType) {
       toast.error(t('size_type_required'));
       return;
@@ -252,6 +306,8 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
             details: (data.details ?? []).map((d: { type?: string; value?: string }) => ({ name: String(d.type ?? ''), value: String(d.value ?? '') })),
             features: data.features ?? [],
             variants: mergeAiVariants(data.variants ?? [], values.variants, data.usdPrice),
+            // The AI merged variants differing only by size: sell it by size instead.
+            ...(SIZE_TYPES.includes(data.sizeType) ? { sizeSupport: true, sizeType: data.sizeType as SizeType } : {}),
           });
 
           toast.success(t('productContentGeneratedSuccessfully'));
@@ -260,6 +316,12 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
         })
         .finally(() => setAiLoading(false));
     }
+  };
+
+  // The polished photo takes the place of the one it was made from, as the cover; showcase shots go after.
+  const applyGeneratedImages = ({ main, showcase, replaceUrl }: GeneratedImagesResult): void => {
+    const rest = values.images.filter((img) => img.url !== replaceUrl);
+    setField('images', main ? [main, ...rest, ...showcase] : [...rest, ...showcase]);
   };
 
   return (
@@ -313,11 +375,28 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
             onCancel={backToCatalog}
             onGenerateWithAi={handleGenerateWithAi}
             aiLoading={aiLoading}
+            onImagesUploaded={(uploaded) => autoPolish.polishProductUploads(uploaded, values.title)}
+            polishingImageUrls={autoPolish.polishingImageUrls}
           />
         )}
 
         {step === 'extras' && (
-          <ExtrasStep values={values} setField={setField} onBack={goBack} onSave={handleSave} onCancel={backToCatalog} isSaving={isSaving} />
+          <ExtrasStep
+            values={values}
+            setField={setField}
+            onBack={goBack}
+            onSave={handleSave}
+            onCancel={backToCatalog}
+            isSaving={isSaving}
+            polishingVariantIds={[...polishingVariantIds, ...autoPolish.polishingVariantIds]}
+            onVariantImageUploaded={(id, file) =>
+              autoPolish.polishVariantUpload(
+                id,
+                file,
+                [values.title, values.variants.find((v) => v.id === id)?.title].filter(Boolean).join(' - '),
+              )
+            }
+          />
         )}
       </div>
 
@@ -329,8 +408,14 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
         onClose={() => setImageGenOpen(false)}
         productImages={values.images}
         productTitle={values.title}
+        categoryId={values.category}
+        subCategoryId={values.subCategory}
+        details={values.details}
+        productBrand={values.brand}
+        description={values.description}
+        features={values.features}
         // On the link step the scrape would replace the images, so adding waits for the form.
-        onAddImages={step === 'source' ? undefined : (images) => setField('images', [...values.images, ...images])}
+        onApply={step === 'source' ? undefined : applyGeneratedImages}
       />
     </div>
   );

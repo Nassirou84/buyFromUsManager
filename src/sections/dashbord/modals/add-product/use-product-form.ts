@@ -36,6 +36,8 @@ export interface ProductFormValues {
   images: ProductImage[];
   details: ProductDetail[];
   features: string[];
+  // Tags: the subcategory's defaults when it is picked, minus the removed ones, plus the admin's own.
+  keywords: string[];
   variants: ProductVariant[];
 }
 
@@ -65,6 +67,7 @@ const INITIAL_VALUES: ProductFormValues = {
   images: [],
   details: [],
   features: [],
+  keywords: [],
   variants: [],
 };
 
@@ -92,7 +95,7 @@ export type SetField = ReturnType<typeof useProductForm>['setField'];
 
 // Uploaded files go out as binary `images[]` parts; scraped remote URLs as `imageUrls[]`.
 export function buildProductFormData(values: ProductFormValues): FormData {
-  const { images, details, features, variants, ...rest } = values;
+  const { images, details, features, keywords, variants, ...rest } = values;
   const fd = new FormData();
   Object.entries(rest).forEach(([key, value]) => fd.append(key, String(value)));
   images.forEach((img) => {
@@ -101,6 +104,7 @@ export function buildProductFormData(values: ProductFormValues): FormData {
   });
   fd.append('details', JSON.stringify(details));
   fd.append('features', JSON.stringify(features));
+  fd.append('keywords', JSON.stringify(keywords));
   // Variant metadata as JSON, uploaded files as `variantImages[<index>]`. Scraped remote urls travel in the JSON
   // `image` field; `blob:` previews are local-only and must not be sent.
   fd.append(

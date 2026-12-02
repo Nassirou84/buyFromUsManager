@@ -1,8 +1,15 @@
+import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
-import { useGenerateImage, type GenerateImageError, type GenerateImageResponse, type GenerateImageVars } from '@/api/product/generate-image';
-import { ImageGenerationModal, generatedImageToFile } from './ImageGenerationModal';
+import { useGetCategories } from '@/api/categories/get-all-categories';
+import {
+  generateProductImage,
+  type GenerateImageError,
+  type GenerateProductImageResponse,
+  type GenerateProductImageVars,
+} from '@/api/product/generate-image';
+import { ImageGenerationModal, generatedImageToFile, styleForShot, type GeneratedImagesResult } from './ImageGenerationModal';
 import type { ProductImage } from './use-product-form';
 
 vi.mock('@/locales/use-locales', () => ({
@@ -12,143 +19,252 @@ vi.mock('@/locales/use-locales', () => ({
   }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/api/categories/get-all-categories', () => ({ useGetCategories: vi.fn() }));
 vi.mock('@/api/product/generate-image', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useGenerateImage: vi.fn(),
+  generateProductImage: vi.fn(),
 }));
-
-interface MutateCallbacks {
-  onSuccess: (data: GenerateImageResponse) => void;
-  onError: (error: GenerateImageError) => void;
-}
-const mutate = vi.fn<(vars: GenerateImageVars, callbacks: MutateCallbacks) => void>();
 
 // 1x1 PNG
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-const uploaded = new File(['x'], 'mine.png', { type: 'image/png' });
-const IMAGES: ProductImage[] = [
-  { url: 'https://m.media-amazon.com/images/I/cover.jpg' },
-  { url: 'blob:http://localhost/upload-1', file: uploaded },
-  { url: 'https://m.media-amazon.com/images/I/side.jpg' },
-];
+const IMAGE = { mimeType: 'image/png', data: PNG };
+const COVER = 'https://m.media-amazon.com/images/I/cover.jpg';
+const IMAGES: ProductImage[] = [{ url: COVER }, { url: 'https://m.media-amazon.com/images/I/side.jpg' }];
 
-const renderModal = (
+interface Pending {
+  vars: GenerateProductImageVars;
+  resolve: (value: GenerateProductImageResponse) => void;
+  reject: (error: GenerateImageError) => void;
+}
+let calls: Pending[];
+
+const settle = async (index: number, outcome: 'ok' | 'fail', message: string | null = null): Promise<void> => {
+  await act(async () => {
+    if (outcome === 'ok') calls[index].resolve({ image: IMAGE, text: null });
+    else calls[index].reject({ error: 'No image was generated', message });
+  });
+};
+
+const renderPanel = (
   props: Partial<React.ComponentProps<typeof ImageGenerationModal>> = {},
-): { onAddImages: ReturnType<typeof vi.fn>; onClose: ReturnType<typeof vi.fn> } => {
-  const onAddImages = vi.fn();
+): { onApply: ReturnType<typeof vi.fn>; onClose: ReturnType<typeof vi.fn> } => {
+  const onApply = vi.fn();
   const onClose = vi.fn();
   render(
     <ImageGenerationModal
       open
       onClose={onClose}
       productImages={IMAGES}
-      productTitle="Nothing Phone 4a Pro"
-      onAddImages={onAddImages}
+      productTitle="Nike Air Max 90"
+      categoryId={1}
+      subCategoryId={11}
+      details={[
+        { name: 'Weight', value: '300 g' },
+        { name: ' ', value: 'ignored' },
+      ]}
+      onApply={onApply}
       {...props}
     />,
   );
-  return { onAddImages, onClose };
-};
-
-const typePrompt = (text: string): void => {
-  fireEvent.change(screen.getByLabelText('image_gen_prompt_label'), { target: { value: text } });
+  return { onApply, onClose };
 };
 
 describe('ImageGenerationModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useGenerateImage).mockReturnValue({ mutate, isPending: false } as never);
+    calls = [];
+    vi.mocked(generateProductImage).mockImplementation(
+      (vars) => new Promise((resolve, reject) => calls.push({ vars, resolve, reject })),
+    );
+    vi.mocked(useGetCategories).mockReturnValue({
+      data: [
+        { id: 1, title: 'Mode', subcategories: [{ id: 11, title: 'Chaussures' }, { id: 12, title: 'Vêtements' }] },
+        { id: 2, title: 'Electronique', subcategories: [{ id: 21, title: 'Smartphones' }] },
+      ],
+    } as never);
     URL.createObjectURL = vi.fn(() => 'blob:generated');
+    URL.revokeObjectURL = vi.fn();
   });
 
-  it('uses the cover photo as a reference by default', () => {
-    renderModal();
+  it('starts from the cover photo, the product subcategory, studio and lifestyle shots, 3 showcase images', () => {
+    renderPanel();
 
-    expect(screen.getByRole('checkbox', { name: 'image_gen_reference_n:1' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('checkbox', { name: 'image_gen_reference_n:2' })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('button', { name: 'image_gen_generate' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'image_gen_source_n:1' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByLabelText('subcategory')).toHaveValue('11');
+    expect(screen.getByRole('checkbox', { name: /image_gen_style_studio/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('checkbox', { name: /image_gen_style_lifestyle/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('checkbox', { name: /image_gen_style_worn/ })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('radio', { name: '3' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeEnabled();
   });
 
-  it('sends uploaded references as files and scraped ones as urls, with the aspect ratio', () => {
-    renderModal();
+  it('polishes the source photo first, then stages the showcase shots from the polished one', async () => {
+    renderPanel();
+    fireEvent.change(screen.getByLabelText('subcategory'), { target: { value: '21' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_worn/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_studio/ }));
+    fireEvent.click(screen.getByRole('radio', { name: '4' }));
+    fireEvent.change(screen.getByLabelText('image_gen_instructions'), { target: { value: ' warm tones ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:5' }));
 
-    typePrompt('  On a marble table  ');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'image_gen_reference_n:2' }));
-    fireEvent.click(screen.getByRole('radio', { name: '16:9' }));
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate' }));
+    expect(calls).toHaveLength(1);
+    expect(calls[0].vars).toEqual({
+      mode: 'polish',
+      source: { url: COVER },
+      style: undefined,
+      aspectRatio: '1:1',
+      title: 'Nike Air Max 90',
+      category: 'Electronique',
+      subcategory: 'Smartphones',
+      features: [],
+      specs: ['Weight: 300 g'],
+      instructions: 'warm tones',
+    });
+    expect(screen.getByText('image_gen_polishing')).toBeInTheDocument();
 
-    expect(mutate).toHaveBeenCalledWith(
-      {
-        prompt: 'On a marble table',
-        aspectRatio: '16:9',
-        files: [uploaded],
-        urls: ['https://m.media-amazon.com/images/I/cover.jpg'],
-      },
-      expect.any(Object),
-    );
+    await settle(0, 'ok');
+
+    // Styles in the order they were picked: lifestyle (default), then worn.
+    expect(calls.slice(1).map((c) => [c.vars.mode, c.vars.style])).toEqual([
+      ['showcase', 'lifestyle'],
+      ['showcase', 'worn'],
+      ['showcase', 'lifestyle'],
+      ['showcase', 'worn'],
+    ]);
+    const from = calls[1].vars.source;
+    expect('file' in from && from.file.type).toBe('image/png');
+    expect(screen.getByRole('checkbox', { name: 'image_gen_main_label' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('adds the selected generated images to the product', () => {
-    const { onAddImages, onClose } = renderModal();
-    typePrompt('Studio shot');
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate' }));
-    act(() =>
-      mutate.mock.calls[0][1].onSuccess({
-        images: [
-          { mimeType: 'image/png', data: PNG },
-          { mimeType: 'image/png', data: PNG },
-        ],
-        text: null,
-      }),
-    );
+  it('sends the product details already filled in, so the AI generates the exact product', () => {
+    renderPanel({
+      productBrand: ' Nike ',
+      description: '<p>Running shoe</p>',
+      features: ['Air cushioning', '  ', 'Mesh upper', 'F3', 'F4', 'F5', 'F6', 'F7'],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /image_gen_generate/ }));
 
-    // New results start selected; leave only the second one.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'image_gen_result_n:1' }));
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_add_selected:1' }));
+    expect(calls[0].vars).toMatchObject({
+      brand: 'Nike',
+      description: '<p>Running shoe</p>',
+      features: ['Air cushioning', 'Mesh upper', 'F3', 'F4', 'F5', 'F6'],
+    });
+  });
 
-    expect(onAddImages).toHaveBeenCalledTimes(1);
-    const [added] = onAddImages.mock.calls[0] as [ProductImage[]];
-    expect(added).toHaveLength(1);
-    expect(added[0].url).toBe('blob:generated');
-    expect(added[0].file).toBeInstanceOf(File);
-    expect(added[0].file?.type).toBe('image/png');
-    expect(toast.success).toHaveBeenCalledWith('image_gen_added:1');
+  it('works from an uploaded photo', () => {
+    renderPanel({ productImages: [] });
+    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeDisabled();
+
+    const file = new File(['x'], 'shoe.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByTestId('image-gen-upload'), { target: { files: [file] } });
+    expect(screen.getByRole('radio', { name: 'image_gen_source_uploaded' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:4' }));
+
+    expect(calls[0].vars.source).toEqual({ file });
+  });
+
+  it('discards an uploaded photo and goes back to the cover', () => {
+    renderPanel();
+    const file = new File(['x'], 'shoe.avif', { type: 'image/avif' });
+    fireEvent.change(screen.getByTestId('image-gen-upload'), { target: { files: [file] } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_remove_source' }));
+
+    expect(screen.queryByRole('radio', { name: 'image_gen_source_uploaded' })).not.toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:generated');
+    expect(screen.getByRole('radio', { name: 'image_gen_source_n:1' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('takes a product photo out of the choices only', () => {
+    const { onApply } = renderPanel();
+
+    // Only the selected photo has a remove button.
+    expect(screen.getAllByRole('button', { name: 'image_gen_remove_source' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_remove_source' }));
+
+    expect(screen.getAllByRole('radio', { name: /image_gen_source_n/ })).toHaveLength(1);
+    expect(screen.getByRole('radio', { name: 'image_gen_source_n:1' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:4' }));
+    expect(calls[0].vars.source).toEqual({ url: 'https://m.media-amazon.com/images/I/side.jpg' });
+    expect(onApply).not.toHaveBeenCalled();
+
+    // With nothing left there is nothing to generate from.
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_start_over' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_remove_source' }));
+    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeDisabled();
+  });
+
+  it('falls back to the original photo when polishing fails, and can retry it', async () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('radio', { name: '1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:2' }));
+
+    await settle(0, 'fail', 'I cannot edit this photo.');
+
+    expect(toast.error).toHaveBeenCalledWith('image_gen_main_error');
+    expect(screen.getByText('I cannot edit this photo.')).toBeInTheDocument();
+    expect(calls[1].vars.source).toEqual({ url: COVER });
+
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_retry image_gen_main_label' }));
+    expect(calls[2].vars.mode).toBe('polish');
+    await settle(2, 'ok');
+    expect(screen.getByRole('checkbox', { name: 'image_gen_main_label' })).toBeInTheDocument();
+  });
+
+  it('puts the polished photo in place of its source and adds the chosen showcase shots', async () => {
+    const { onApply, onClose } = renderPanel();
+    fireEvent.click(screen.getByRole('radio', { name: '2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:3' }));
+    await settle(0, 'ok');
+    await settle(1, 'ok');
+    await settle(2, 'ok');
+
+    // Leave the lifestyle shot out.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'image_gen_style_lifestyle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_add_selected:2' }));
+
+    const result = onApply.mock.calls[0][0] as GeneratedImagesResult;
+    expect(result.replaceUrl).toBe(COVER);
+    expect(result.main?.file).toBeInstanceOf(File);
+    expect(result.showcase).toHaveLength(1);
+    expect(toast.success).toHaveBeenCalledWith('image_gen_added:2');
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('keeps earlier results when generating again', () => {
-    renderModal();
-    typePrompt('Studio shot');
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate' }));
-    act(() => mutate.mock.calls[0][1].onSuccess({ images: [{ mimeType: 'image/png', data: PNG }], text: null }));
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate_another' }));
-    act(() => mutate.mock.calls[1][1].onSuccess({ images: [{ mimeType: 'image/png', data: PNG }], text: null }));
+  it('ignores late results after starting over', async () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:4' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_start_over' }));
+    await settle(0, 'ok');
 
-    expect(screen.getByText('image_gen_results:2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'image_gen_add_selected:2' })).toBeEnabled();
+    expect(calls).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeInTheDocument();
   });
 
-  it("shows the model's message when no image came back", () => {
-    renderModal();
-    typePrompt('Something odd');
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate' }));
-    act(() => mutate.mock.calls[0][1].onError({ error: 'No image was generated', message: 'I cannot draw that.' }));
+  it('needs at least one kind of shot', () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_studio/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_lifestyle/ }));
 
-    expect(screen.getByText('I cannot draw that.')).toBeInTheDocument();
-    expect(toast.error).toHaveBeenCalledWith('image_gen_error');
+    expect(screen.getByText('image_gen_pick_style')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeDisabled();
   });
 
-  it('only offers download while images cannot be added to the product yet', () => {
-    renderModal({ onAddImages: undefined, productImages: [] });
-    expect(screen.getByText('image_gen_no_references')).toBeInTheDocument();
-
-    typePrompt('Studio shot');
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate' }));
-    act(() => mutate.mock.calls[0][1].onSuccess({ images: [{ mimeType: 'image/png', data: PNG }], text: null }));
+  it('only offers download while images cannot be added to the product yet', async () => {
+    renderPanel({ onApply: undefined });
+    fireEvent.click(screen.getByRole('radio', { name: '1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:2' }));
+    await settle(0, 'ok');
 
     expect(screen.queryByRole('button', { name: /image_gen_add_selected/ })).not.toBeInTheDocument();
     expect(screen.getByText('image_gen_add_later')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'image_gen_download' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'image_gen_download image_gen_main_label' })).toBeInTheDocument();
+  });
+});
+
+describe('styleForShot', () => {
+  it('cycles through the chosen styles', () => {
+    expect([0, 1, 2, 3].map((i) => styleForShot(['worn', 'specs', 'detail'], i))).toEqual(['worn', 'specs', 'detail', 'worn']);
   });
 });
 
