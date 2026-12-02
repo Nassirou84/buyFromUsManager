@@ -48,6 +48,9 @@ interface Product {
   primeDelivery?: boolean;
   sellerChoice?: boolean;
   fullPrice?: number;
+  showConditionChart?: boolean | null;
+  sizeSupport?: boolean | null;
+  sizeType?: 'clothing' | 'pants' | 'shoe' | null;
 }
 
 export { Product, Variant };

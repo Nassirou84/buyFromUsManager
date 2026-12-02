@@ -1,20 +1,22 @@
 import useLocales from '@/locales/use-locales';
 import React, { useState, useMemo, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useDebounce } from 'use-debounce';
 import { DropshipProduct, ScraperChannelStats, MarkupRule } from '../types';
 import { ScraperTicker } from './ScraperTicker';
-import { CatalogHeader, AddProductMode } from './CatalogHeader';
+import { CatalogHeader } from './CatalogHeader';
 import { CatalogSummary } from './CatalogSummary';
 import { CatalogFilterBar, FilterTab, ViewMode } from './CatalogFilterBar';
 import { BulkActionsBar } from './BulkActionsBar';
 import { ProductTable } from './ProductTable';
 import { ProductGrid } from './ProductGrid';
 import { ScraperThroughputCards } from './ScraperThroughputCards';
-import { AddProductModal } from '../modals/add-product';
+import { addProductHref } from '../modals/add-product';
 import { SyncScrapersModal } from '../modals/SyncScrapersModal';
 import { ManageCategoriesModal } from '../modals/ManageCategoriesModal';
 import { ManageProxiesModal } from '../modals/ManageProxiesModal';
 import { EditProductModal } from '../modals/edit-product';
+import { ManageRelationsModal, type AddedProduct } from '../modals/related-products';
 import { EditPriceModal } from '../modals/EditPriceModal';
 import { PriceUpdatedModal } from '../modals/PriceUpdatedModal';
 import { ApplyMarginModal } from '../modals/ApplyMarginModal';
@@ -45,6 +47,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
   const { data: summary } = useGetProductSummary();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const { mutate: updatePrice } = useUpdatePrice();
   const { mutate: relistToStore } = useBulkRelistToStore();
   const { mutate: delistFromStore } = useBulkDelistFromStore();
@@ -58,14 +61,13 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
 
   // Modals state
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [addModalMode, setAddModalMode] = useState<AddProductMode>('scrape');
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [isCategoriesModalOpen, setIsCategoriesModalOpen] = useState(false);
   const [isConfigureMarkupOpen, setIsConfigureMarkupOpen] = useState(false);
   const [isProxiesModalOpen, setIsProxiesModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productToEdit, setProductToEdit] = useState<Product | null>(null);
+  const [productForRelations, setProductForRelations] = useState<AddedProduct | null>(null);
   const [isMarginModalOpen, setIsMarginModalOpen] = useState(false);
   const [isApplyingMargin, setIsApplyingMargin] = useState(false);
   const [priceUpdated, setPriceUpdated] = useState<{ title?: string; price: number } | null>(null);
@@ -256,6 +258,11 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     if (product) setProductToEdit(product);
   };
 
+  const handleManageRelations = (): void => {
+    const product = allProducts?.products.find((p) => (p.uid ?? String(p.id)) === selectedIds[0]);
+    if (product?.uid) setProductForRelations({ uid: product.uid, title: product.title ?? '' });
+  };
+
   return (
     <div className="flex flex-col gap-5">
       {/* 1. Active Scraping Engine Ticker */}
@@ -265,10 +272,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       <CatalogHeader
         onSyncAll={() => setIsSyncModalOpen(true)}
         onManageCategories={() => setIsCategoriesModalOpen(true)}
-        onAddNewProduct={(mode) => {
-          setAddModalMode(mode);
-          setIsAddModalOpen(true);
-        }}
+        onAddNewProduct={(mode) => router.push(addProductHref(mode))}
       />
 
       {/* 3. 4 KPI Cards */}
@@ -327,6 +331,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         onDelist={handleDelist}
         onRelist={handleRelist}
         onEditProduct={handleEditProduct}
+        onManageRelations={handleManageRelations}
       />
 
       {/* 6. Products Table or Grid */}
@@ -370,12 +375,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       </div>
 
       {/* Modals */}
-      <AddProductModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        initialMode={addModalMode}
-      />
-
       {/* <SyncScrapersModal
         isOpen={isSyncModalOpen}
         onClose={() => setIsSyncModalOpen(false)}
@@ -421,6 +420,8 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           onClose={() => setProductToEdit(null)}
         />
       )}
+
+      <ManageRelationsModal product={productForRelations} onClose={() => setProductForRelations(null)} />
 
       <PriceUpdatedModal
         isOpen={!!priceUpdated}

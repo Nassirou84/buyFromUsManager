@@ -10,6 +10,8 @@ interface BulkActionsBarProps {
   onDelist: () => void;
   onRelist: () => void;
   onEditProduct: () => void;
+  /** Single selection only: open the related products / compatible vehicles manager. */
+  onManageRelations: () => void;
 }
 
 export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
@@ -20,6 +22,7 @@ export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
   onDelist,
   onRelist,
   onEditProduct,
+  onManageRelations,
 }) => {
   const { t } = useLocales();
 
@@ -59,6 +62,17 @@ export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
           >
             <Icon name="edit" className="text-[15px]"/>
             <span>{t('edit_product')}</span>
+          </button>
+        )}
+
+        {selectedCount === 1 && (
+          <button
+            type="button"
+            onClick={onManageRelations}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[12px] font-semibold rounded-lg border border-slate-700 transition-colors"
+          >
+            <Icon name="link" className="text-[15px]"/>
+            <span>{t('manage_relations')}</span>
           </button>
         )}
 

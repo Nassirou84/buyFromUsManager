@@ -1,10 +1,19 @@
-import React, { use, useEffect, useState } from 'react';
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import useLocales from '@/locales/use-locales';
+import { Icon } from '@/components/lucide-icon';
 import scrapeProductUrl from '@/api/product/scrape-product-url';
-import { DropshipProduct, Marketplace, ProductCondition } from '../../types';
+import { GET_SUMMARY_QUERY_KEY } from '@/api/product/get-summary';
+import { useGetCategories } from '@/api/categories/get-all-categories';
+import { Marketplace, ProductCondition } from '../../types';
+import { ProductAddedFollowUp, isAutomobileCategory, type ProductAddedFollowUpProps } from '../related-products';
 import { MARKETPLACE_LABELS, STEP_ORDER, Step } from './constants';
 import { ExtrasStep } from './ExtrasStep';
-import { ModalHeader } from './ModalHeader';
+import { HelperMenu } from './HelperMenu';
+import { ImageGenerationModal } from './ImageGenerationModal';
 import { ReviewStep } from './ReviewStep';
 import { SourceStep } from './SourceStep';
 import { Stepper } from './Stepper';
@@ -49,21 +58,26 @@ const toCondition = (condition?: string): ProductCondition =>
   (['new', 'used', 'refurbished'] as const).find((c) => c === condition?.toLowerCase()) ?? 'new';
 
 // 'scrape' opens on the link step, 'manual' jumps straight to an empty form.
-export type AddProductModalMode = 'scrape' | 'manual';
+export type AddProductMode = 'scrape' | 'manual';
 
-interface AddProductModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  initialMode?: AddProductModalMode;
+export const CATALOG_HREF = '/dashboard';
+export const addProductHref = (mode: AddProductMode): string => `/dashboard/products/new?mode=${mode}`;
+
+const STEP_ICONS: Record<Step, string> = {
+  source: 'travel_explore',
+  review: 'edit_note',
+  extras: 'tune',
+};
+
+interface AddProductViewProps {
+  initialMode?: AddProductMode;
 }
 
-export const AddProductModal: React.FC<AddProductModalProps> = ({
-  isOpen,
-  onClose,
-  initialMode = 'scrape',
-}) => {
+export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 'scrape' }) => {
   const { t } = useLocales();
-  const { values, setField, patch, reset } = useProductForm();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { values, setField, patch } = useProductForm();
   const { mutateAsync: postProduct, isPending: isSaving } = usePostProduct();
 
   const [step, setStep] = useState<Step>(initialMode === 'manual' ? 'review' : 'source');
@@ -73,13 +87,17 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const [scrapedFrom, setScrapedFrom] = useState<{ url: string; sourceId: string } | null>(null);
   const [dataFromScrape, setDataFromScrape] = useState<any | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
+  // The product just published, for the related-products / compatible-vehicles follow-up.
+  const [imageGenOpen, setImageGenOpen] = useState(false);
+  const [addedProduct, setAddedProduct] = useState<ProductAddedFollowUpProps['product']>(null);
+  const { data: categories } = useGetCategories();
 
   // Sync step whenever initialMode changes
   useEffect(() => {
     setStep(initialMode === 'manual' ? 'review' : 'source');
   }, [initialMode]);
 
-  if (!isOpen) return null;
+  const backToCatalog = (): void => router.push(CATALOG_HREF);
 
   const handleScrape = async () => {
     setScrapeError(false);
@@ -145,15 +163,28 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
   const handleSave = async () => {
     if (isSaving) return;
+    if (values.sizeSupport && !values.sizeType) {
+      toast.error(t('size_type_required'));
+      return;
+    }
     const formData = buildProductFormData(values);
     try {
-      await postProduct(formData);
+      const created = await postProduct(formData);
       toast.success(t('productAdded'));
-      reset();
-      setSourceUrl('');
-      setScrapedFrom(null);
-      setScrapeError(false);
-      setStep(initialMode === 'manual' ? 'review' : 'source');
+      // The catalog refetches on return so the new product shows up straight away.
+      void queryClient.invalidateQueries({ queryKey: ['GET_ALL_PRODUCTS'] });
+      void queryClient.invalidateQueries({ queryKey: GET_SUMMARY_QUERY_KEY });
+      if (created?.uid) {
+        // Offer to link related products (or compatible vehicles) before going back to the catalog.
+        const categoryTitle = categories?.find((c) => c.id === values.category)?.title;
+        setAddedProduct({
+          uid: created.uid,
+          title: created.title ?? values.title,
+          isAutomobile: isAutomobileCategory(categoryTitle),
+        });
+      } else {
+        backToCatalog();
+      }
     } catch {
       toast.error(t('productAddFailed'));
     }
@@ -232,14 +263,32 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   };
 
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 md:p-6"
-    >
-      <div className="bg-white dark:bg-[#131b2e] rounded-2xl max-w-5xl lg:max-w-6xl xl:max-w-7xl w-full p-5 sm:p-7 shadow-2xl border border-[#dce9ff] dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150 flex flex-col gap-5 max-h-[92vh] overflow-y-auto">
-        <ModalHeader step={step} onClose={onClose} />
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+        <button
+          type="button"
+          onClick={backToCatalog}
+          className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-[#131b2e] hover:bg-[#eff4ff] dark:hover:bg-slate-800 text-[#0b1c30] dark:text-white text-[13px] rounded-lg shadow-2xs transition-all border border-[#e5eeff] dark:border-slate-700 font-medium shrink-0 self-start sm:self-auto cursor-pointer"
+        >
+          <Icon name="arrow_back" className="text-[18px]" />
+          <span>{t('back_to_catalog')}</span>
+        </button>
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#eff4ff] dark:bg-blue-950 text-[#004ac6] dark:text-blue-300 flex items-center justify-center font-bold shadow-2xs shrink-0">
+            <Icon name={STEP_ICONS[step]} className="text-[24px]" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0b1c30] dark:text-white tracking-tight">
+              {t('add_product_to_catalog')}
+            </h1>
+            <p className="text-[12.5px] text-[#565e74] dark:text-slate-400 mt-0.5">
+              {t('add_product_process_note')}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-[#131b2e] rounded-2xl w-full p-5 sm:p-7 shadow-2xs border border-[#dce9ff] dark:border-slate-800 flex flex-col gap-5">
         <Stepper step={step} />
 
         {step === 'source' && (
@@ -250,7 +299,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             onUrlChange={setSourceUrl}
             onScrape={handleScrape}
             onManual={handleManualStart}
-            onCancel={onClose}
+            onCancel={backToCatalog}
           />
         )}
 
@@ -261,16 +310,28 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
             scrapedUrl={scrapedFrom?.url}
             onBack={goBack}
             onNext={() => setStep('extras')}
-            onCancel={onClose}
+            onCancel={backToCatalog}
             onGenerateWithAi={handleGenerateWithAi}
             aiLoading={aiLoading}
           />
         )}
 
         {step === 'extras' && (
-          <ExtrasStep values={values} setField={setField} onBack={goBack} onSave={handleSave} onCancel={onClose} isSaving={isSaving} />
+          <ExtrasStep values={values} setField={setField} onBack={goBack} onSave={handleSave} onCancel={backToCatalog} isSaving={isSaving} />
         )}
       </div>
+
+      <ProductAddedFollowUp product={addedProduct} onDone={backToCatalog} />
+
+      <HelperMenu onImageGeneration={() => setImageGenOpen(true)} />
+      <ImageGenerationModal
+        open={imageGenOpen}
+        onClose={() => setImageGenOpen(false)}
+        productImages={values.images}
+        productTitle={values.title}
+        // On the link step the scrape would replace the images, so adding waits for the form.
+        onAddImages={step === 'source' ? undefined : (images) => setField('images', [...values.images, ...images])}
+      />
     </div>
   );
 };

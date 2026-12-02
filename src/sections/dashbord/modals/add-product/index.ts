@@ -1,2 +1,2 @@
-export { AddProductModal } from './AddProductModal';
-export type { AddProductModalMode } from './AddProductModal';
+export { AddProductView, addProductHref } from './AddProductView';
+export type { AddProductMode } from './AddProductView';

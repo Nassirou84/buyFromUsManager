@@ -5,7 +5,7 @@ import { Icon } from '@/components/lucide-icon';
 import { Input } from '@/components/ui/input';
 import { SelectInput } from '@/components/ui/select-input';
 import { Marketplace, ProductCondition } from '../../types';
-import { SECONDARY_BTN_CLASS } from './constants';
+import { SECONDARY_BTN_CLASS, SIZE_TYPES, SizeType, TITLE_CHAR_LIMIT } from './constants';
 import { ImagePicker } from './ImagePicker';
 import { PricingCalculator } from './PricingCalculator';
 import { StepFooter } from './StepFooter';
@@ -108,6 +108,17 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             <Input
               containerClassName="sm:col-span-2"
               label={t('product_title_req')}
+              labelAside={
+                <span
+                  aria-live="polite"
+                  className={`text-[11px] font-semibold tabular-nums ${values.title.length > TITLE_CHAR_LIMIT
+                    ? 'text-[#ba1a1a] dark:text-red-400'
+                    : 'text-[#737686] dark:text-slate-400'
+                    }`}
+                >
+                  {values.title.length} / {TITLE_CHAR_LIMIT}
+                </span>
+              }
               type="text"
               required
               value={values.title}
@@ -226,6 +237,30 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             inStock={values.primeDelivery}
             onChange={(v) => setField('primeDelivery', v)}
           />
+          <StockToggle
+            title={t('show_condition_chart')}
+            description={t('show_condition_chart_desc')}
+            inStock={values.showConditionChart}
+            onChange={(v) => setField('showConditionChart', v)}
+          />
+          <StockToggle
+            title={t('size_support')}
+            description={t('size_support_desc')}
+            inStock={values.sizeSupport}
+            onChange={(v) => setField('sizeSupport', v)}
+          />
+          {values.sizeSupport && (
+            <SelectInput
+              label={t('size_type')}
+              value={values.sizeType}
+              required
+              onChange={(e) => setField('sizeType', e.target.value as SizeType | '')}
+              options={[
+                { value: '', label: t('select_size_type') },
+                ...SIZE_TYPES.map((type) => ({ value: type, label: t(`size_type_${type}`) })),
+              ]}
+            />
+          )}
           {onGenerateWithAi && (
             <button
               type="button"

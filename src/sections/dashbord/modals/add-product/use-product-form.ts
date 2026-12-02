@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Marketplace, ProductCondition, ProductDetail, ProductVariant } from '../../types';
+import { SizeType } from './constants';
 
 // `file` is set for uploads (sent as binary); scraped images only carry a remote `url`.
 export interface ProductImage {
@@ -23,6 +24,11 @@ export interface ProductFormValues {
   acceptReturn: boolean;
   sellerChoice: boolean;
   primeDelivery: boolean;
+  // The storefront shows the product condition chart on the product page.
+  showConditionChart: boolean;
+  // Customers must pick a size of `sizeType` to buy it (fashion products); '' while none is chosen.
+  sizeSupport: boolean;
+  sizeType: SizeType | '';
   returnPolicy: string;
   customerSays: string;
   overallRating: number;
@@ -49,6 +55,9 @@ const INITIAL_VALUES: ProductFormValues = {
   acceptReturn: false,
   sellerChoice: false,
   primeDelivery: false,
+  showConditionChart: false,
+  sizeSupport: false,
+  sizeType: '',
   returnPolicy: '',
   customerSays: '',
   overallRating: 0,

@@ -33,6 +33,9 @@ const toFormValues = (product: Product): Partial<ProductFormValues> => ({
   acceptReturn: product.acceptReturn ?? false,
   sellerChoice: product.sellerChoice ?? false,
   primeDelivery: product.primeDelivery ?? false,
+  showConditionChart: product.showConditionChart ?? false,
+  sizeSupport: product.sizeSupport ?? false,
+  sizeType: product.sizeType ?? '',
   returnPolicy: product.returnPolicy ?? '',
   customerSays: product.customerSays ?? '',
   overallRating: product.overallRating ?? 0,
@@ -78,6 +81,10 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
     }
     if (!(values.usdPrice > 0) || !(values.retailPrice > 0)) {
       toast.error(t('priceRequired'));
+      return;
+    }
+    if (values.sizeSupport && !values.sizeType) {
+      toast.error(t('size_type_required'));
       return;
     }
     if (values.variants.some((v) => !v.title.trim() || !(Number(v.price) >= 0))) {
