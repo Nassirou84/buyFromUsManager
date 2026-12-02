@@ -8,6 +8,8 @@ export interface InputProps
   > {
   isTextArea?: boolean;
   label?: string;
+  /** Extra content shown at the right end of the label row (e.g. a character counter). */
+  labelAside?: React.ReactNode;
   error?: string;
   helperText?: string;
   leftIcon?: React.ReactNode;
@@ -19,6 +21,7 @@ export const Input = React.forwardRef<HTMLInputElement | HTMLTextAreaElement, In
   isTextArea = false,
   rows = 4,
   label,
+  labelAside,
   error,
   helperText,
   leftIcon,
@@ -45,12 +48,15 @@ export const Input = React.forwardRef<HTMLInputElement | HTMLTextAreaElement, In
   return (
     <div className={`space-y-1 w-full mb-2 ${containerClassName}`}>
       {label && (
-        <label
-          htmlFor={inputId}
-          className="block text-xs font-semibold text-[#434655] dark:text-slate-300 px-1 tracking-wide"
-        >
-          {label}
-        </label>
+        <div className="flex items-center justify-between gap-2 px-1">
+          <label
+            htmlFor={inputId}
+            className="block text-xs font-semibold text-[#434655] dark:text-slate-300 tracking-wide"
+          >
+            {label}
+          </label>
+          {labelAside}
+        </div>
       )}
       <div className={`relative flex ${isTextArea ? 'items-start' : 'items-center'}`}>
         {leftIcon && (

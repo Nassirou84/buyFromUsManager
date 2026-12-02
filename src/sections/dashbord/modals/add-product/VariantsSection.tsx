@@ -11,11 +11,23 @@ interface VariantsSectionProps {
   sourceCost: number;
   className?: string;
   onChange: (variants: ProductVariant[]) => void;
+  /** Variants whose image is still being polished by the AI: shown with a spinner, not editable yet. */
+  polishingIds?: string[];
+  /** Called after an image is uploaded for a variant (after onChange), e.g. to polish it with the AI. */
+  onImageUploaded?: (id: string, file: File) => void;
 }
 
 const newId = () => `var-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
-export const VariantsSection: React.FC<VariantsSectionProps> = ({ variants, defaultPrice, sourceCost, className = '', onChange }) => {
+export const VariantsSection: React.FC<VariantsSectionProps> = ({
+  variants,
+  defaultPrice,
+  sourceCost,
+  className = '',
+  onChange,
+  polishingIds = [],
+  onImageUploaded,
+}) => {
   const { t } = useLocales();
   const fileRef = useRef<HTMLInputElement>(null);
   const imageTarget = useRef<string | null>(null);
@@ -31,6 +43,7 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({ variants, defa
     const previous = variants.find((v) => v.id === id)?.image;
     if (previous?.startsWith('blob:')) URL.revokeObjectURL(previous);
     update(id, { image: URL.createObjectURL(file), imageFile: file });
+    onImageUploaded?.(id, file);
   };
 
   const clearImage = (id: string) => {
@@ -88,8 +101,19 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({ variants, defa
           className="flex items-start gap-3 p-2.5 bg-[#f8f9ff] dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700"
         >
           <div className="relative w-16 h-16 flex-shrink-0">
+            {polishingIds.includes(v.id) && (
+              <span
+                role="status"
+                aria-label={t('variant_image_polishing')}
+                title={t('variant_image_polishing')}
+                className="absolute inset-0 z-10 rounded-lg bg-white/70 dark:bg-slate-900/70 flex items-center justify-center"
+              >
+                <Icon name="progress_activity" className="text-[20px] text-[#004ac6] dark:text-blue-300 animate-spin" />
+              </span>
+            )}
             <button
               type="button"
+              disabled={polishingIds.includes(v.id)}
               onClick={() => {
                 imageTarget.current = v.id;
                 fileRef.current?.click();
@@ -103,7 +127,7 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({ variants, defa
                 <Icon name="upload_file" className="text-[22px]" />
               )}
             </button>
-            {v.image && (
+            {v.image && !polishingIds.includes(v.id) && (
               <button
                 type="button"
                 onClick={() => clearImage(v.id)}

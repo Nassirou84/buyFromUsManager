@@ -1,16 +1,18 @@
 import React, { useEffect } from 'react';
 import { useGetCategories } from '@/api/categories/get-all-categories';
+import { KeywordsInput } from '@/sections/dashbord/components/common/KeywordsInput';
+import { switchSubcategoryKeywords } from './keywords';
 import useLocales from '@/locales/use-locales';
 import { Icon } from '@/components/lucide-icon';
 import { Input } from '@/components/ui/input';
 import { SelectInput } from '@/components/ui/select-input';
 import { Marketplace, ProductCondition } from '../../types';
-import { SECONDARY_BTN_CLASS } from './constants';
+import { SECONDARY_BTN_CLASS, SIZE_TYPES, SizeType, TITLE_CHAR_LIMIT } from './constants';
 import { ImagePicker } from './ImagePicker';
 import { PricingCalculator } from './PricingCalculator';
 import { StepFooter } from './StepFooter';
 import { StockToggle } from './StockToggle';
-import { ProductFormValues, SetField } from './use-product-form';
+import { ProductFormValues, ProductImage, SetField } from './use-product-form';
 import { Product } from '@/types/product';
 
 interface ReviewStepProps {
@@ -25,6 +27,10 @@ interface ReviewStepProps {
   // Edit mode: keep the stored retail price until the subcategory is changed
   preserveInitialPricing?: boolean;
   submitLabel?: string;
+  /** Called when the admin uploads product photos, to polish them with the AI. */
+  onImagesUploaded?: (uploaded: ProductImage[]) => void;
+  /** Urls of product photos the AI is still polishing. */
+  polishingImageUrls?: string[];
 }
 
 export const ReviewStep: React.FC<ReviewStepProps> = ({
@@ -38,6 +44,8 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
   aiLoading = false,
   preserveInitialPricing = false,
   submitLabel,
+  onImagesUploaded,
+  polishingImageUrls,
 }) => {
   const { t } = useLocales();
 
@@ -65,6 +73,15 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
     setField('usdPrice', newCost);
     const plus = Math.ceil(newCost * (margin / 100));
     applyRetail(newCost + Number(plus));
+  };
+
+  // Picking a subcategory brings its default keywords (removable), keeping the ones the admin added.
+  const keywordsOf = (id: number): string[] =>
+    categories?.flatMap((c) => c.subcategories).find((sc) => sc.id === id)?.keywords ?? [];
+  const changeSubcategory = (next: number): void => {
+    const previous = values.subCategory;
+    setField('subCategory', next);
+    setField('keywords', (current) => switchSubcategoryKeywords(current, keywordsOf(previous), keywordsOf(next)));
   };
 
   useEffect(() => {
@@ -108,6 +125,17 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             <Input
               containerClassName="sm:col-span-2"
               label={t('product_title_req')}
+              labelAside={
+                <span
+                  aria-live="polite"
+                  className={`text-[11px] font-semibold tabular-nums ${values.title.length > TITLE_CHAR_LIMIT
+                    ? 'text-[#ba1a1a] dark:text-red-400'
+                    : 'text-[#737686] dark:text-slate-400'
+                    }`}
+                >
+                  {values.title.length} / {TITLE_CHAR_LIMIT}
+                </span>
+              }
               type="text"
               required
               value={values.title}
@@ -155,7 +183,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
               label={t('subcategory')}
               value={values.subCategory}
               defaultValue="0"
-              onChange={(e) => setField('subCategory', Number(e.target.value))}
+              onChange={(e) => changeSubcategory(Number(e.target.value))}
               options={[
                 { value: '0', label: t('select_subcategory') },
                 ...subcategories
@@ -174,6 +202,13 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
               ]}
             />
           </div>
+
+          <KeywordsInput
+            label={t('keywords')}
+            keywords={values.keywords}
+            onChange={(keywords) => setField('keywords', keywords)}
+            helperText={t('keywords_product_hint')}
+          />
 
           <Input
             label={t('supplier_seller_credentials')}
@@ -213,7 +248,13 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
 
         {/* Right Column: Photography */}
         <div className="lg:col-span-5 flex flex-col gap-3.5">
-          <ImagePicker images={values.images} altPrefix={values.title} onChange={(v) => setField('images', v)} />
+          <ImagePicker
+            images={values.images}
+            altPrefix={values.title}
+            onChange={(v) => setField('images', v)}
+            onUploaded={onImagesUploaded}
+            polishingUrls={polishingImageUrls}
+          />
           <StockToggle
             title={t('seller_choice')}
             description={t('seller_choice_desc')}
@@ -226,6 +267,30 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             inStock={values.primeDelivery}
             onChange={(v) => setField('primeDelivery', v)}
           />
+          <StockToggle
+            title={t('show_condition_chart')}
+            description={t('show_condition_chart_desc')}
+            inStock={values.showConditionChart}
+            onChange={(v) => setField('showConditionChart', v)}
+          />
+          <StockToggle
+            title={t('size_support')}
+            description={t('size_support_desc')}
+            inStock={values.sizeSupport}
+            onChange={(v) => setField('sizeSupport', v)}
+          />
+          {values.sizeSupport && (
+            <SelectInput
+              label={t('size_type')}
+              value={values.sizeType}
+              required
+              onChange={(e) => setField('sizeType', e.target.value as SizeType | '')}
+              options={[
+                { value: '', label: t('select_size_type') },
+                ...SIZE_TYPES.map((type) => ({ value: type, label: t(`size_type_${type}`) })),
+              ]}
+            />
+          )}
           {onGenerateWithAi && (
             <button
               type="button"

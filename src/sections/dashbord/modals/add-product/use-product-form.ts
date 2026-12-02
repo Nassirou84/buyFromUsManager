@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Marketplace, ProductCondition, ProductDetail, ProductVariant } from '../../types';
+import { SizeType } from './constants';
 
 // `file` is set for uploads (sent as binary); scraped images only carry a remote `url`.
 export interface ProductImage {
@@ -23,6 +24,11 @@ export interface ProductFormValues {
   acceptReturn: boolean;
   sellerChoice: boolean;
   primeDelivery: boolean;
+  // The storefront shows the product condition chart on the product page.
+  showConditionChart: boolean;
+  // Customers must pick a size of `sizeType` to buy it (fashion products); '' while none is chosen.
+  sizeSupport: boolean;
+  sizeType: SizeType | '';
   returnPolicy: string;
   customerSays: string;
   overallRating: number;
@@ -30,6 +36,8 @@ export interface ProductFormValues {
   images: ProductImage[];
   details: ProductDetail[];
   features: string[];
+  // Tags: the subcategory's defaults when it is picked, minus the removed ones, plus the admin's own.
+  keywords: string[];
   variants: ProductVariant[];
 }
 
@@ -49,6 +57,9 @@ const INITIAL_VALUES: ProductFormValues = {
   acceptReturn: false,
   sellerChoice: false,
   primeDelivery: false,
+  showConditionChart: false,
+  sizeSupport: false,
+  sizeType: '',
   returnPolicy: '',
   customerSays: '',
   overallRating: 0,
@@ -56,6 +67,7 @@ const INITIAL_VALUES: ProductFormValues = {
   images: [],
   details: [],
   features: [],
+  keywords: [],
   variants: [],
 };
 
@@ -83,7 +95,7 @@ export type SetField = ReturnType<typeof useProductForm>['setField'];
 
 // Uploaded files go out as binary `images[]` parts; scraped remote URLs as `imageUrls[]`.
 export function buildProductFormData(values: ProductFormValues): FormData {
-  const { images, details, features, variants, ...rest } = values;
+  const { images, details, features, keywords, variants, ...rest } = values;
   const fd = new FormData();
   Object.entries(rest).forEach(([key, value]) => fd.append(key, String(value)));
   images.forEach((img) => {
@@ -92,6 +104,7 @@ export function buildProductFormData(values: ProductFormValues): FormData {
   });
   fd.append('details', JSON.stringify(details));
   fd.append('features', JSON.stringify(features));
+  fd.append('keywords', JSON.stringify(keywords));
   // Variant metadata as JSON, uploaded files as `variantImages[<index>]`. Scraped remote urls travel in the JSON
   // `image` field; `blob:` previews are local-only and must not be sent.
   fd.append(

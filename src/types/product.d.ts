@@ -42,12 +42,16 @@ interface Product {
   overallRatingsCounts?: number;
   customerSays?: string | null;
   features?: string[];
+  keywords?: string[];
   details?: ProductDetail[];
   slug?: string;
   actualPrice?: number;
   primeDelivery?: boolean;
   sellerChoice?: boolean;
   fullPrice?: number;
+  showConditionChart?: boolean | null;
+  sizeSupport?: boolean | null;
+  sizeType?: 'clothing' | 'pants' | 'shoe' | null;
 }
 
 export { Product, Variant };

@@ -7,17 +7,23 @@ interface ImagePickerProps {
   images: ProductImage[];
   altPrefix: string;
   onChange: (images: ProductImage[]) => void;
+  /** Called with the photos just uploaded from the device (after onChange), e.g. to polish them with the AI. */
+  onUploaded?: (uploaded: ProductImage[]) => void;
+  /** Urls of photos the AI is still polishing: shown with a spinner, not editable yet. */
+  polishingUrls?: string[];
 }
 
 // The first image is the cover; scraped images land here too and can be removed.
-export const ImagePicker: React.FC<ImagePickerProps> = ({ images, altPrefix, onChange }) => {
+export const ImagePicker: React.FC<ImagePickerProps> = ({ images, altPrefix, onChange, onUploaded, polishingUrls = [] }) => {
   const { t } = useLocales();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    onChange([...images, ...files.map((file) => ({ url: URL.createObjectURL(file), file }))]);
+    const uploaded = files.map((file) => ({ url: URL.createObjectURL(file), file }));
+    onChange([...images, ...uploaded]);
+    onUploaded?.(uploaded);
   };
 
   const removeImage = (index: number) => {
@@ -71,6 +77,16 @@ export const ImagePicker: React.FC<ImagePickerProps> = ({ images, altPrefix, onC
                 alt={`${altPrefix || t('manual_photo_preview_alt')} ${idx + 1}`}
                 className="w-full h-24 object-cover bg-white"
               />
+              {polishingUrls.includes(url) && (
+                <span
+                  role="status"
+                  aria-label={t('variant_image_polishing')}
+                  title={t('variant_image_polishing')}
+                  className="absolute inset-0 z-10 bg-white/70 dark:bg-slate-900/70 flex items-center justify-center"
+                >
+                  <Icon name="progress_activity" className="text-[20px] text-[#004ac6] dark:text-blue-300 animate-spin" />
+                </span>
+              )}
               {idx === 0 ? (
                 <span className="absolute bottom-1 left-1 px-1.5 bg-[#004ac6] text-white text-[10px] font-bold rounded">
                   {t('cover_image')}

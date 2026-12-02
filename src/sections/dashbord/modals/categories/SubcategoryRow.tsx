@@ -4,6 +4,7 @@ import { Icon } from '@iconify/react';
 import { SubCategory } from '@/types/category';
 import { IconButton } from '@/sections/dashbord/components/common/IconButton';
 import { Input } from '@/components/ui/input';
+import { KeywordsInput } from '@/sections/dashbord/components/common/KeywordsInput';
 import { FormField } from './AddSubcategoryForm';
 
 interface SubcategoryRowProps {
@@ -28,6 +29,7 @@ export const SubcategoryRow: React.FC<SubcategoryRowProps> = ({
   const [editingMarkup, setEditingMarkup] = React.useState(sub.markup ?? 42);
   const [editingDescription, setEditingDescription] = React.useState(sub.description ?? '');
   const [editingName, setEditingName] = React.useState(sub.title ?? '');
+  const [editingKeywords, setEditingKeywords] = React.useState<string[]>(sub.keywords ?? []);
 
   const handleEdit = () => {
     if (editingName && editingMarkup && editingDescription) {
@@ -35,6 +37,7 @@ export const SubcategoryRow: React.FC<SubcategoryRowProps> = ({
         title: editingName,
         description: editingDescription,
         markup: editingMarkup,
+        keywords: editingKeywords,
       });
     }
   };
@@ -44,7 +47,6 @@ export const SubcategoryRow: React.FC<SubcategoryRowProps> = ({
     productCount?: number;
     markupRule?: string;
     estimatedMargin?: number;
-    scraperKeywords?: string[];
   };
   const displayName = legacy.name ?? sub.title;
 
@@ -83,6 +85,12 @@ export const SubcategoryRow: React.FC<SubcategoryRowProps> = ({
                   className="h-10 px-2 bg-white dark:bg-slate-800 border border-[#004ac6] rounded text-[13px] font-bold text-[#0b1c30] dark:text-white"
                 />
               </FormField>
+              <KeywordsInput
+                label={t('subcategory_keywords')}
+                keywords={editingKeywords}
+                onChange={setEditingKeywords}
+                helperText={t('subcategory_keywords_hint')}
+              />
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -113,11 +121,11 @@ export const SubcategoryRow: React.FC<SubcategoryRowProps> = ({
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">
               {t('marginOnSales', { markup: legacy.markup })}
             </span>
-            {legacy.scraperKeywords && legacy.scraperKeywords.length > 0 && (
+            {(sub.keywords?.length ?? 0) > 0 && (
               <>
                 <span className="text-slate-300 dark:text-slate-600">•</span>
-                <span className="text-slate-400 text-[10.5px]">
-                  {t('autoMatch', { keywords: legacy.scraperKeywords.slice(0, 3).join(', ') })}
+                <span className="text-slate-400 text-[10.5px]" title={sub.keywords?.join(', ')}>
+                  {t('subcategory_keywords_summary', { count: sub.keywords?.length, keywords: sub.keywords?.slice(0, 3).join(', ') })}
                 </span>
               </>
             )}

@@ -12,6 +12,7 @@ import { ModalHeader } from '../add-product/ModalHeader';
 import { ReviewStep } from '../add-product/ReviewStep';
 import { Stepper } from '../add-product/Stepper';
 import { ProductFormValues, useProductForm } from '../add-product/use-product-form';
+import { useAutoPolishUploads } from '../add-product/use-auto-polish';
 
 const EDIT_STEPS: Step[] = ['review', 'extras'];
 const MARKETPLACES: Marketplace[] = ['amazon', 'ebay', 'bestbuy', 'walmart', 'other'];
@@ -33,6 +34,9 @@ const toFormValues = (product: Product): Partial<ProductFormValues> => ({
   acceptReturn: product.acceptReturn ?? false,
   sellerChoice: product.sellerChoice ?? false,
   primeDelivery: product.primeDelivery ?? false,
+  showConditionChart: product.showConditionChart ?? false,
+  sizeSupport: product.sizeSupport ?? false,
+  sizeType: product.sizeType ?? '',
   returnPolicy: product.returnPolicy ?? '',
   customerSays: product.customerSays ?? '',
   overallRating: product.overallRating ?? 0,
@@ -40,6 +44,7 @@ const toFormValues = (product: Product): Partial<ProductFormValues> => ({
   images: (product.photos ?? []).filter((p) => !!p?.url).map((p) => ({ url: p.url })),
   details: (product.details ?? []).map((d) => ({ name: d.name, value: d.value })),
   features: [...(product.features ?? [])],
+  keywords: [...(product.keywords ?? [])],
   variants: (product.variants ?? []).map((v, i) => ({
     id: String(v.id ?? `variant-${product.id}-${i}`),
     title: String(v.title ?? v.name ?? ''),
@@ -69,6 +74,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
   const { mutateAsync: updateProduct, isPending } = useEditProduct();
   const { values, setField } = useProductForm(toFormValues(product));
   const [step, setStep] = useState<Step>('review');
+  // Newly uploaded variant images and product photos are polished by the AI as soon as they are picked.
+  const autoPolish = useAutoPolishUploads(setField);
 
   const editProduct = async () => {
     const title = values.title.trim();
@@ -78,6 +85,18 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
     }
     if (!(values.usdPrice > 0) || !(values.retailPrice > 0)) {
       toast.error(t('priceRequired'));
+      return;
+    }
+    if (autoPolish.polishingVariantIds.length > 0) {
+      toast.error(t('variant_images_still_polishing'));
+      return;
+    }
+    if (autoPolish.polishingImageUrls.length > 0) {
+      toast.error(t('product_images_still_polishing'));
+      return;
+    }
+    if (values.sizeSupport && !values.sizeType) {
+      toast.error(t('size_type_required'));
       return;
     }
     if (values.variants.some((v) => !v.title.trim() || !(Number(v.price) >= 0))) {
@@ -151,6 +170,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
             onNext={() => setStep('extras')}
             onCancel={onClose}
             preserveInitialPricing
+            onImagesUploaded={(uploaded) => autoPolish.polishProductUploads(uploaded, values.title)}
+            polishingImageUrls={autoPolish.polishingImageUrls}
           />
         )}
 
@@ -163,6 +184,14 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
             onCancel={onClose}
             submitLabel={t('save_changes')}
             isSaving={isPending}
+            polishingVariantIds={autoPolish.polishingVariantIds}
+            onVariantImageUploaded={(id, file) =>
+              autoPolish.polishVariantUpload(
+                id,
+                file,
+                [values.title, values.variants.find((v) => v.id === id)?.title].filter(Boolean).join(' - '),
+              )
+            }
           />
         )}
       </div>

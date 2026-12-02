@@ -3,11 +3,14 @@ import useLocales from '@/locales/use-locales';
 import { Icon } from '@iconify/react';
 import { LoadinButton } from '@/components/loadin-button';
 import { Input } from '@/components/ui/input';
+import { KeywordsInput } from '@/sections/dashbord/components/common/KeywordsInput';
 
 export interface NewSubcategoryValues {
   name: string;
   markup: number;
   description: string;
+  /** Default keywords (tags) of the products added to this subcategory. */
+  keywords: string[];
 }
 
 interface AddSubcategoryFormProps {
@@ -33,6 +36,7 @@ export const AddSubcategoryForm: React.FC<AddSubcategoryFormProps> = ({ parentNa
   const [markup, setMarkup] = useState(42);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [description, setDescription] = useState('');
+  const [keywords, setKeywords] = useState<string[]>([]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,11 +46,13 @@ export const AddSubcategoryForm: React.FC<AddSubcategoryFormProps> = ({ parentNa
       name: name.trim(),
       markup: Number(markup) || 42,
       description: description.trim(),
+      keywords,
     });
     setIsSubmitting(false);
     setName('');
     setMarkup(42);
     setDescription('');
+    setKeywords([]);
     setIsSubmitting(false);
   };
 
@@ -103,6 +109,13 @@ export const AddSubcategoryForm: React.FC<AddSubcategoryFormProps> = ({ parentNa
           className={`h-20 px-3 py-2 text-[12.5px]`}
         />
       </FormField>
+
+      <KeywordsInput
+        label={t('subcategory_keywords')}
+        keywords={keywords}
+        onChange={setKeywords}
+        helperText={t('subcategory_keywords_hint')}
+      />
 
       <div className="flex justify-end gap-2 pt-1">
         <button

@@ -14,9 +14,23 @@ interface ExtrasStepProps {
   onCancel: () => void;
   submitLabel?: string;
   isSaving?: boolean;
+  /** Variants whose scraped image is still being polished by the AI. */
+  polishingVariantIds?: string[];
+  /** Called when the admin uploads a variant image, to polish it with the AI. */
+  onVariantImageUploaded?: (id: string, file: File) => void;
 }
 
-export const ExtrasStep: React.FC<ExtrasStepProps> = ({ values, setField, onBack, onSave, onCancel, submitLabel, isSaving }) => {
+export const ExtrasStep: React.FC<ExtrasStepProps> = ({
+  values,
+  setField,
+  onBack,
+  onSave,
+  onCancel,
+  submitLabel,
+  isSaving,
+  polishingVariantIds,
+  onVariantImageUploaded,
+}) => {
   const { t } = useLocales();
 
   return (
@@ -41,6 +55,8 @@ export const ExtrasStep: React.FC<ExtrasStepProps> = ({ values, setField, onBack
           defaultPrice={values.retailPrice}
           sourceCost={values.usdPrice}
           onChange={(v) => setField('variants', v)}
+          polishingIds={polishingVariantIds}
+          onImageUploaded={onVariantImageUploaded}
         />
       </div>
 
