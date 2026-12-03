@@ -7,12 +7,16 @@ export interface ProductCollection {
   /** Hex colour, e.g. "#004AC6". */
   color: string;
   isActive: boolean;
+  /** Shown on the storefront's homepage (while also active). */
+  displayOnHomePage: boolean;
+  /** Storefront views of the collection, one per visitor per 30 min. */
+  clickCount: number;
   productCount: number;
   createdAt: string;
   updatedAt: string;
 }
 
-export type ProductCollectionPayload = Pick<ProductCollection, 'title' | 'description' | 'imageUrl' | 'color' | 'isActive'>;
+export type ProductCollectionPayload = Pick<ProductCollection, 'title' | 'description' | 'imageUrl' | 'color' | 'isActive' | 'displayOnHomePage'>;
 
 /** A product of a collection, as /api/admin/collections/{id}/products lists it (in the order it was added). */
 export interface CollectionProduct {

@@ -379,6 +379,12 @@ const DealProductRow: React.FC<{
             ? t('deal_sold_unlimited', { sold: product.soldQuantity })
             : t('deal_sold_of', { sold: product.soldQuantity, limit: product.quantityLimit })}
         </span>
+        <span className="tabular-nums" title={t('stats_basket_adds_hint')}>
+          {t('deal_product_basket_adds', { count: product.basketAddCount ?? 0, units: product.basketAddQuantity ?? 0 })}
+        </span>
+        <span className="tabular-nums" title={t('stats_purchases_hint')}>
+          {t('deal_product_purchases', { count: product.purchaseCount ?? 0 })}
+        </span>
         <span className={product.belowCost ? 'px-1.5 rounded bg-red-100 text-red-700 font-semibold' : ''}>
           {product.belowCost ? t('deal_below_cost_badge', { max: product.maxDiscountWithoutLoss }) : t('deal_max_without_loss', { max: product.maxDiscountWithoutLoss })}
         </span>

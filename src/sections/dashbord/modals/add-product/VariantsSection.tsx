@@ -13,6 +13,10 @@ interface VariantsSectionProps {
   onChange: (variants: ProductVariant[]) => void;
   /** Variants whose image is still being polished by the AI: shown with a spinner, not editable yet. */
   polishingIds?: string[];
+  /** Variants whose image the AI could not edit: flagged with an error badge (the original is kept). */
+  failedIds?: string[];
+  /** Runs the AI edit again on a flagged variant image. */
+  onRetryImage?: (id: string) => void;
   /** Called after an image is uploaded for a variant (after onChange), e.g. to polish it with the AI. */
   onImageUploaded?: (id: string, file: File) => void;
 }
@@ -26,6 +30,8 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({
   className = '',
   onChange,
   polishingIds = [],
+  failedIds = [],
+  onRetryImage,
   onImageUploaded,
 }) => {
   const { t } = useLocales();
@@ -127,6 +133,25 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({
                 <Icon name="upload_file" className="text-[22px]" />
               )}
             </button>
+            {v.image && failedIds.includes(v.id) && !polishingIds.includes(v.id) && (
+              <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 z-10 h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center gap-0.5 shadow-sm whitespace-nowrap">
+                <span role="img" aria-label={t('image_polish_failed')} title={t('image_polish_failed')} className="flex items-center gap-0.5">
+                  <Icon name="error" className="text-[10px]" />
+                  {t('image_polish_failed_short')}
+                </span>
+                {onRetryImage && (
+                  <button
+                    type="button"
+                    onClick={() => onRetryImage(v.id)}
+                    aria-label={t('image_polish_retry')}
+                    title={t('image_polish_retry')}
+                    className="-mr-0.5 w-3.5 h-3.5 rounded-full bg-white/25 hover:bg-white/40 flex items-center justify-center cursor-pointer"
+                  >
+                    <Icon name="refresh" className="text-[9px]" />
+                  </button>
+                )}
+              </span>
+            )}
             {v.image && !polishingIds.includes(v.id) && (
               <button
                 type="button"

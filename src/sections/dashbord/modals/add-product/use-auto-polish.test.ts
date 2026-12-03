@@ -101,4 +101,43 @@ describe('useAutoPolishUploads', () => {
     expect(result.current.form.values.images).toEqual([raw]);
     expect(toast.error).toHaveBeenCalledWith('product_images_polish_failed');
   });
+
+  it('lists the product photo and the variant whose edit failed', async () => {
+    vi.mocked(generateProductImage).mockRejectedValue(new Error('502'));
+    const { result } = setup();
+    const raw = { url: 'blob:raw-1', file: upload('a.jpg') };
+    const red = upload('red.jpg');
+    act(() => {
+      result.current.form.setField('images', [raw]);
+      result.current.polish.polishProductUploads([raw], '');
+      result.current.polish.polishVariantUpload('v1', red, '');
+    });
+
+    await waitFor(() => expect(result.current.polish.isPolishing).toBe(false));
+    expect(result.current.polish.failedImageUrls).toEqual(['blob:raw-1']);
+    expect(result.current.polish.failedVariantIds).toEqual(['v1']);
+
+    // A new upload for the variant clears its error, and a success leaves it cleared.
+    vi.mocked(generateProductImage).mockResolvedValue({ image: PNG, text: null });
+    act(() => result.current.polish.polishVariantUpload('v1', upload('red-2.jpg'), ''));
+    expect(result.current.polish.failedVariantIds).toEqual([]);
+    await waitFor(() => expect(result.current.polish.isPolishing).toBe(false));
+    expect(result.current.polish.failedVariantIds).toEqual([]);
+  });
+
+  it('clears a product photo error when it is edited again', async () => {
+    vi.mocked(generateProductImage).mockRejectedValueOnce(new Error('502'));
+    const { result } = setup();
+    const raw = { url: 'blob:raw-1', file: upload('a.jpg') };
+    act(() => {
+      result.current.form.setField('images', [raw]);
+      result.current.polish.polishProductUploads([raw], '');
+    });
+    await waitFor(() => expect(result.current.polish.failedImageUrls).toEqual(['blob:raw-1']));
+
+    act(() => result.current.polish.polishProductUploads([raw], ''));
+    expect(result.current.polish.failedImageUrls).toEqual([]);
+    await waitFor(() => expect(result.current.polish.isPolishing).toBe(false));
+    expect(result.current.form.values.images[0].url).toMatch(/^blob:polished-/);
+  });
 });

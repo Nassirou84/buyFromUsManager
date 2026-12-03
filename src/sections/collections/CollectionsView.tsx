@@ -54,6 +54,19 @@ export const CollectionsView: React.FC = () => {
     );
   };
 
+  const handleToggleHomePage = (collection: ProductCollection): void => {
+    saveCollection(
+      { id: collection.id, data: { displayOnHomePage: !collection.displayOnHomePage } },
+      {
+        onSuccess: () => {
+          refresh();
+          toast.success(t(collection.displayOnHomePage ? 'collection_homepage_removed' : 'collection_homepage_added', { title: collection.title }));
+        },
+        onError: () => toast.error(t('collection_update_failed')),
+      },
+    );
+  };
+
   return (
     <div className="flex flex-col w-full">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
@@ -107,11 +120,16 @@ export const CollectionsView: React.FC = () => {
               collection.isActive ? '' : 'opacity-70'
             }`}
           >
-            <div className="relative h-36 bg-[#eff4ff] dark:bg-gray-800" style={{ backgroundColor: collection.imageUrl ? undefined : collection.color }}>
-              {collection.imageUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={collection.imageUrl} alt={collection.title} className="w-full h-full object-cover" />
-              )}
+            {/* The image is the collection's icon: a small tile centred on its colour. */}
+            <div className="relative h-36 flex items-center justify-center" style={{ backgroundColor: collection.color }}>
+              <span className="w-20 h-20 rounded-2xl flex items-center justify-center overflow-hidden">
+                {collection.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={collection.imageUrl} alt={collection.title} className="w-full h-full object-contain" />
+                ) : (
+                  <Icon name="image" className="text-[28px] text-[#737686]" />
+                )}
+              </span>
               <span className="absolute left-0 bottom-0 h-1.5 w-full" style={{ backgroundColor: collection.color }} />
               <span
                 className={`absolute top-3 left-3 px-2 py-0.5 rounded-full text-[11px] font-bold ${
@@ -120,6 +138,15 @@ export const CollectionsView: React.FC = () => {
               >
                 {t(collection.isActive ? 'collection_status_active' : 'collection_status_inactive')}
               </span>
+              {collection.displayOnHomePage && (
+                <span
+                  className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#004ac6] text-white"
+                  title={collection.isActive ? undefined : t('collection_homepage_inactive_hint')}
+                >
+                  <Icon name="home" className="text-[13px]" />
+                  {t('collection_homepage_badge')}
+                </span>
+              )}
             </div>
 
             <div className="p-4 flex flex-col gap-2 flex-1">
@@ -130,9 +157,15 @@ export const CollectionsView: React.FC = () => {
               {collection.description && (
                 <p className="text-xs text-[#565e74] dark:text-slate-400 line-clamp-2">{collection.description}</p>
               )}
-              <p className="text-xs font-semibold text-[#004ac6] dark:text-blue-400">
-                {t('collection_product_count', { count: collection.productCount })}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <span className="font-semibold text-[#004ac6] dark:text-blue-400">
+                  {t('collection_product_count', { count: collection.productCount })}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#565e74] dark:text-slate-400 tabular-nums" title={t('stats_views_hint')}>
+                  <Icon name="visibility" className="text-[14px]" />
+                  {t('stats_views', { count: collection.clickCount ?? 0 })}
+                </span>
+              </div>
 
               <div className="mt-auto pt-3 border-t border-[#eff4ff] dark:border-gray-800 flex items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -150,6 +183,21 @@ export const CollectionsView: React.FC = () => {
                   <span className="text-[11px] font-semibold text-[#565e74] dark:text-slate-400">{t('collection_active')}</span>
                 </label>
                 <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleHomePage(collection)}
+                    disabled={isSaving && saving?.id === collection.id}
+                    aria-pressed={collection.displayOnHomePage}
+                    title={t(collection.displayOnHomePage ? 'collection_homepage_remove' : 'collection_homepage_add')}
+                    aria-label={t(collection.displayOnHomePage ? 'collection_homepage_remove' : 'collection_homepage_add')}
+                    className={`p-2 rounded-lg transition-colors disabled:opacity-50 ${
+                      collection.displayOnHomePage
+                        ? 'text-[#004ac6] dark:text-blue-400 bg-[#eff4ff] dark:bg-gray-800'
+                        : 'text-gray-400 hover:text-[#004ac6] dark:hover:text-blue-400 hover:bg-[#eff4ff] dark:hover:bg-gray-800'
+                    }`}
+                  >
+                    <Icon name="home" className="text-[18px]" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setManaging(collection)}

@@ -22,6 +22,17 @@ describe('collection api', () => {
     });
   });
 
+  it('puts a collection on the homepage or takes it off with a merge PATCH', async () => {
+    vi.mocked(axios.patch).mockResolvedValue({ data: { id: 3, displayOnHomePage: true } });
+
+    const saved = await saveCollection({ id: 3, data: { displayOnHomePage: true } });
+
+    expect(saved).toEqual({ id: 3, displayOnHomePage: true });
+    expect(axios.patch).toHaveBeenCalledWith('/admin/collections/3', { displayOnHomePage: true }, {
+      headers: { 'Content-Type': 'application/merge-patch+json' },
+    });
+  });
+
   it('adds and removes one product at a time, and returns the updated list', async () => {
     const products = [{ id: 7, title: 'Robe' }];
     vi.mocked(axios.post).mockResolvedValue({ data: { products } });
