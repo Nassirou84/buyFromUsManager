@@ -17,6 +17,7 @@ import {
   BackButton,
   CustomerHeader,
   CustomerUnavailable,
+  DevicesRecoveryCard,
   IdentityCard,
   OrdersHistoryCard,
 } from './components';
@@ -82,6 +83,9 @@ const ViewCustomerPage = () => {
         <IdentityCard customer={customer} />
         <AddressesCard addresses={customer.addresses} customerName={customer.name} />
       </div>
+
+      {/* Devices and support recovery (customer lost their trusted devices) */}
+      <DevicesRecoveryCard customerId={id} />
 
       <OrdersHistoryCard
         customerName={customer.name}

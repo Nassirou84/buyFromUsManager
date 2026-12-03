@@ -3,8 +3,8 @@ import { Marketplace } from '../../types';
 export type Step = 'source' | 'review' | 'extras';
 
 // Kinds of size a product can be sold in; must match the api's SizeTypeEnum values.
-export type SizeType = 'clothing' | 'pants' | 'shoe';
-export const SIZE_TYPES: SizeType[] = ['clothing', 'pants', 'shoe'];
+export type SizeType = 'clothing' | 'pants' | 'shoe' | 'baby_clothing' | 'kids_clothing' | 'kids_shoe';
+export const SIZE_TYPES: SizeType[] = ['clothing', 'pants', 'shoe', 'baby_clothing', 'kids_clothing', 'kids_shoe'];
 export const STEP_ORDER: Step[] = ['source', 'review', 'extras'];
 
 // Titles longer than this are flagged in red by the counter above the title field.

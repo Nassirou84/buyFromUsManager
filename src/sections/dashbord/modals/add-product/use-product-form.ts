@@ -26,6 +26,8 @@ export interface ProductFormValues {
   primeDelivery: boolean;
   // The storefront shows the product condition chart on the product page.
   showConditionChart: boolean;
+  // Covered by an extended warranty (yes/no), shown on the product page.
+  extendedWarranty: boolean;
   // Customers must pick a size of `sizeType` to buy it (fashion products); '' while none is chosen.
   sizeSupport: boolean;
   sizeType: SizeType | '';
@@ -58,6 +60,7 @@ const INITIAL_VALUES: ProductFormValues = {
   sellerChoice: false,
   primeDelivery: false,
   showConditionChart: false,
+  extendedWarranty: false,
   sizeSupport: false,
   sizeType: '',
   returnPolicy: '',
@@ -96,6 +99,8 @@ export type SetField = ReturnType<typeof useProductForm>['setField'];
 // Uploaded files go out as binary `images[]` parts; scraped remote URLs as `imageUrls[]`.
 export function buildProductFormData(values: ProductFormValues): FormData {
   const { images, details, features, keywords, variants, ...rest } = values;
+  // Flot Care: used products are only covered by the 10-day return, never by the extended warranty.
+  if (rest.productCondition === 'used') rest.extendedWarranty = false;
   const fd = new FormData();
   Object.entries(rest).forEach(([key, value]) => fd.append(key, String(value)));
   images.forEach((img) => {

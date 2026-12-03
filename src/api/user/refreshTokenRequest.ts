@@ -1,5 +1,5 @@
 import rawAxios from "axios";
-import { endpoints } from "@/utils/axios";
+import { attachDeviceSignature, endpoints } from "@/utils/axios";
 import { HOST_API } from "@/config-global";
 
 // A dedicated client (no response interceptor) so refresh failures keep their
@@ -8,6 +8,8 @@ import { HOST_API } from "@/config-global";
 // transient network blip — and the caller needs that difference to decide
 // whether to end the session or simply retry.
 const refreshClient = rawAxios.create({ baseURL: HOST_API });
+// The refresh token is bound to this device's key: the request must be signed by it.
+attachDeviceSignature(refreshClient);
 
 const refreshTokenRequest = async () => {
   const { data } = await refreshClient.post(

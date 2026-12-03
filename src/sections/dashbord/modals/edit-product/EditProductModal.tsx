@@ -35,6 +35,7 @@ const toFormValues = (product: Product): Partial<ProductFormValues> => ({
   sellerChoice: product.sellerChoice ?? false,
   primeDelivery: product.primeDelivery ?? false,
   showConditionChart: product.showConditionChart ?? false,
+  extendedWarranty: product.extendedWarranty ?? false,
   sizeSupport: product.sizeSupport ?? false,
   sizeType: product.sizeType ?? '',
   returnPolicy: product.returnPolicy ?? '',

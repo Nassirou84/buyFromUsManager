@@ -1,0 +1,1 @@
+export { DevicesRecoveryCard } from './DevicesRecoveryCard';
