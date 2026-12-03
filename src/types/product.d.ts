@@ -51,7 +51,8 @@ interface Product {
   fullPrice?: number;
   showConditionChart?: boolean | null;
   sizeSupport?: boolean | null;
-  sizeType?: 'clothing' | 'pants' | 'shoe' | null;
+  sizeType?: 'clothing' | 'pants' | 'shoe' | 'baby_clothing' | 'kids_clothing' | 'kids_shoe' | null;
+  extendedWarranty?: boolean | null;
 }
 
 export { Product, Variant };

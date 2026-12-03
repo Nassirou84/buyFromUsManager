@@ -154,7 +154,12 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
           <SelectInput
             label={t('condition')}
             value={values.productCondition}
-            onChange={(e) => setField('productCondition', e.target.value as ProductCondition)}
+            onChange={(e) => {
+              const condition = e.target.value as ProductCondition;
+              setField('productCondition', condition);
+              // Used products cannot have the extended warranty (Flot Care policy).
+              if (condition === 'used') setField('extendedWarranty', false);
+            }}
             options={[
               { value: 'new', label: t('condition_new') },
               { value: 'used', label: t('condition_used') },
@@ -272,6 +277,13 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             description={t('show_condition_chart_desc')}
             inStock={values.showConditionChart}
             onChange={(v) => setField('showConditionChart', v)}
+          />
+          <StockToggle
+            title={t('extended_warranty')}
+            description={t(values.productCondition === 'used' ? 'extended_warranty_used_desc' : 'extended_warranty_desc')}
+            inStock={values.productCondition !== 'used' && values.extendedWarranty}
+            disabled={values.productCondition === 'used'}
+            onChange={(v) => setField('extendedWarranty', v)}
           />
           <StockToggle
             title={t('size_support')}
