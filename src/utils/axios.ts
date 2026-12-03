@@ -1,5 +1,6 @@
 import { HOST_API } from '@/config-global';
-import axios, { AxiosRequestConfig } from 'axios';
+import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
+import { signRequest } from './device-key';
 // config
 // import { HOST_API } from 'src/config-global';
 
@@ -40,6 +41,58 @@ export const registerAuthRefreshHandler = (handler: RefreshHandler | null) => {
 const AUTH_URLS = [endpoints.auth.refreshToken, endpoints.auth.login, endpoints.auth.logout];
 
 type RetriableConfig = AxiosRequestConfig & { _retry?: boolean };
+
+// ----------------------------------------------------------------------
+// Device binding: sign every API request with this browser's device key (see
+// utils/device-key.ts), so the API recognises the device on login, registration and
+// payment, binds every access/refresh token to this device (a copied token is useless
+// elsewhere), and only lets trusted devices pay or approve other devices. The body is
+// serialized here, before signing, so the bytes sent are exactly the bytes signed.
+
+/**
+ * Adds the device signature to every request of an axios instance. Exported so the
+ * dedicated refresh client signs too: access and refresh tokens are bound to this device's
+ * key, and the API refuses them on any request this device did not sign.
+ */
+export const attachDeviceSignature = (instance: AxiosInstance) =>
+  instance.interceptors.request.use(async (config) => {
+    if (typeof window === 'undefined') return config;
+
+    const { data } = config;
+    // Raw binary bodies cannot be hashed here before axios sends them: left unsigned.
+    if ((typeof Blob !== 'undefined' && data instanceof Blob) || data instanceof ArrayBuffer) return config;
+
+    let body = '';
+    if (typeof FormData !== 'undefined' && data instanceof FormData) {
+      // multipart/form-data: PHP never exposes the raw body (Request::getContent() is ''),
+      // so uploads are signed over an empty body. The token is still bound to the device.
+      body = '';
+    } else if (data instanceof URLSearchParams) {
+      body = data.toString();
+      config.data = body;
+      config.headers.set('Content-Type', 'application/x-www-form-urlencoded', false);
+    } else if (typeof data === 'string') {
+      body = data;
+    } else if (data !== undefined && data !== null) {
+      body = JSON.stringify(data);
+      config.data = body;
+      config.headers.set('Content-Type', 'application/json', false);
+    }
+
+    try {
+      const path = new URL(instance.getUri(config), window.location.origin).pathname;
+      const headers = await signRequest(config.method ?? 'get', path, body);
+      if (headers) {
+        Object.entries(headers).forEach(([name, value]) => config.headers.set(name, value));
+      }
+    } catch {
+      // Unsigned request: the API decides (with device binding enforced, it refuses it).
+    }
+
+    return config;
+  });
+
+attachDeviceSignature(axiosInstance);
 
 axiosInstance.interceptors.response.use(
   (res) => res,
