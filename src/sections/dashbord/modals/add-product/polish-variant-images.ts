@@ -60,6 +60,7 @@ export const polishVariantImages = async (
   variants: VariantToPolish[],
   onPolished: (id: string, url: string, file: File) => void,
   onSettled: (id: string) => void,
+  onFailed?: (id: string) => void,
 ): Promise<number> => {
   let failed = 0;
   await forEachWithLimit(variants, POLISH_CONCURRENCY, async ({ id, url, title }) => {
@@ -67,6 +68,7 @@ export const polishVariantImages = async (
       onPolished(id, url, await polishVariantImage(url, title));
     } catch {
       failed++;
+      onFailed?.(id);
     } finally {
       onSettled(id);
     }

@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, Check, ChevronDown, ChevronRight, ExternalLink, KeyRound, LogOut, Search, Store, User, X } from "lucide-react";
+import { Bell, Check, ChevronDown, ChevronRight, CloudUpload, ExternalLink, KeyRound, LogOut, Search, Store, User, X } from "lucide-react";
 import { NavigationPath } from './Sidebar';
 import { EditPasswordModal } from '@/sections/dashbord/modals/EditPasswordModal';
 import { useAuthContext } from '@/auth/hooks';
 import { Trans } from 'react-i18next';
 import LanguagePoppever from './language-poppever';
 import { useLocales } from "@/locales";
+import { ResourceUploaderModal } from '@/sections/resource-uploader/ResourceUploaderModal';
 
 interface HeaderProps {
   currentPath: NavigationPath;
@@ -32,6 +33,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [passwordToast, setPasswordToast] = useState(false);
+  const [isResourceUploaderOpen, setIsResourceUploaderOpen] = useState(false);
 
   const userDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -167,6 +169,18 @@ export const Header: React.FC<HeaderProps> = ({
             className="min-[900px]:hidden p-2 rounded-lg text-[#565e74] dark:text-slate-300 hover:bg-[#eff4ff] dark:hover:bg-slate-800 hover:text-[#0b1c30] dark:hover:text-white transition-colors cursor-pointer"
           >
             <Search size={20} />
+          </button>
+
+          {/* Resource uploader: files for campaigns, banners, customer support... */}
+          <button
+            type="button"
+            onClick={() => setIsResourceUploaderOpen(true)}
+            aria-label={t('resource_uploader')}
+            title={t('resource_uploader')}
+            className="flex items-center gap-1.5 p-2 lg:px-3 lg:py-1.5 bg-[#eff4ff] hover:bg-[#dce9ff] dark:bg-slate-800 dark:hover:bg-slate-700 text-[#004ac6] dark:text-blue-300 hover:text-[#003ea8] text-[13px] font-semibold rounded-lg transition-all border border-[#004ac6]/10 cursor-pointer"
+          >
+            <CloudUpload size={18} />
+            <span className="hidden lg:inline">{t('resource_uploader')}</span>
           </button>
 
           {/* Storefront Preview button */}
@@ -363,6 +377,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         )}
       </header>
+
+      <ResourceUploaderModal open={isResourceUploaderOpen} onClose={() => setIsResourceUploaderOpen(false)} />
 
       {/* Password Edit Modal */}
       <EditPasswordModal

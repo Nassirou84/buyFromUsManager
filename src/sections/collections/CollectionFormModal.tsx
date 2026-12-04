@@ -21,13 +21,14 @@ const inputClass =
   'w-full h-10 px-3.5 text-sm text-[#0b1c30] dark:text-white bg-[#eff4ff] dark:bg-gray-800 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#004ac6]';
 const labelClass = 'text-xs font-semibold text-[#0b1c30] dark:text-gray-200';
 
-/** Create / edit a collection: title, description, image, colour and whether it is active. */
+/** Create / edit a collection: title, description, image, colour, whether it is active and on the homepage. */
 export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({ onClose, onSave, initialData, isSaving = false }) => {
   const { t } = useLocales();
   const [title, setTitle] = useState(initialData?.title ?? '');
   const [description, setDescription] = useState(initialData?.description ?? '');
   const [color, setColor] = useState(initialData?.color ?? DEFAULT_COLOR);
   const [isActive, setIsActive] = useState(initialData?.isActive ?? true);
+  const [displayOnHomePage, setDisplayOnHomePage] = useState(initialData?.displayOnHomePage ?? false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState(initialData?.imageUrl ?? '');
   const [isUploading, setIsUploading] = useState(false);
@@ -81,7 +82,7 @@ export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({ onClos
       }
     }
 
-    onSave({ title: title.trim(), description: description.trim() || null, imageUrl, color: color.toUpperCase(), isActive });
+    onSave({ title: title.trim(), description: description.trim() || null, imageUrl, color: color.toUpperCase(), isActive, displayOnHomePage });
   };
 
   return (
@@ -152,8 +153,10 @@ export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({ onClos
             >
               {previewUrl ? (
                 <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={previewUrl} alt={t('collection_image_preview')} className="w-full h-full object-cover" />
+                  <span className="w-20 h-20 rounded-2xl overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={previewUrl} alt={t('collection_image_preview')} className="w-full h-full object-contain" />
+                  </span>
                   <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-semibold">
                     <Icon name="cloud_upload" className="text-[18px]" />
                     {t('collection_image_replace')}
@@ -210,6 +213,17 @@ export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({ onClos
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
               <input checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="sr-only peer" type="checkbox" aria-label={t('collection_active')} />
+              <div className="w-11 h-6 bg-gray-300 dark:bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#004ac6]"></div>
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between p-3.5 bg-[#eff4ff] dark:bg-gray-800/60 rounded-lg">
+            <div>
+              <span className="text-xs font-semibold text-[#0b1c30] dark:text-white">{t('collection_homepage')}</span>
+              <p className="text-[11px] text-gray-500">{t('collection_homepage_hint')}</p>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer">
+              <input checked={displayOnHomePage} onChange={(e) => setDisplayOnHomePage(e.target.checked)} className="sr-only peer" type="checkbox" aria-label={t('collection_homepage')} />
               <div className="w-11 h-6 bg-gray-300 dark:bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#004ac6]"></div>
             </label>
           </div>

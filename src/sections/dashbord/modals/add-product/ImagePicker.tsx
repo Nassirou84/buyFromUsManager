@@ -11,10 +11,14 @@ interface ImagePickerProps {
   onUploaded?: (uploaded: ProductImage[]) => void;
   /** Urls of photos the AI is still polishing: shown with a spinner, not editable yet. */
   polishingUrls?: string[];
+  /** Urls of photos the AI could not edit: flagged with an error badge (the original is kept). */
+  failedUrls?: string[];
+  /** Runs the AI edit again on a flagged photo. */
+  onRetry?: (image: ProductImage) => void;
 }
 
 // The first image is the cover; scraped images land here too and can be removed.
-export const ImagePicker: React.FC<ImagePickerProps> = ({ images, altPrefix, onChange, onUploaded, polishingUrls = [] }) => {
+export const ImagePicker: React.FC<ImagePickerProps> = ({ images, altPrefix, onChange, onUploaded, polishingUrls = [], failedUrls = [], onRetry }) => {
   const { t } = useLocales();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -85,6 +89,25 @@ export const ImagePicker: React.FC<ImagePickerProps> = ({ images, altPrefix, onC
                   className="absolute inset-0 z-10 bg-white/70 dark:bg-slate-900/70 flex items-center justify-center"
                 >
                   <Icon name="progress_activity" className="text-[20px] text-[#004ac6] dark:text-blue-300 animate-spin" />
+                </span>
+              )}
+              {failedUrls.includes(url) && (
+                <span className="absolute top-1 left-1 z-10 h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center gap-0.5 shadow-sm">
+                  <span role="img" aria-label={t('image_polish_failed')} title={t('image_polish_failed')} className="flex items-center gap-0.5">
+                    <Icon name="error" className="text-[12px]" />
+                    {t('image_polish_failed_short')}
+                  </span>
+                  {onRetry && (
+                    <button
+                      type="button"
+                      onClick={() => onRetry(images[idx])}
+                      aria-label={t('image_polish_retry')}
+                      title={t('image_polish_retry')}
+                      className="ml-0.5 -mr-0.5 w-4 h-4 rounded-full bg-white/25 hover:bg-white/40 flex items-center justify-center cursor-pointer"
+                    >
+                      <Icon name="refresh" className="text-[10px]" />
+                    </button>
+                  )}
                 </span>
               )}
               {idx === 0 ? (

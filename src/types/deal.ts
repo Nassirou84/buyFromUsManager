@@ -15,6 +15,14 @@ export interface DealCampaign {
   isActive: boolean;
   status: DealStatus;
   productCount: number;
+  /** Storefront views of the campaign, one per visitor per 30 min. */
+  clickCount: number;
+  /** Times its products were put in a basket at the deal price. */
+  basketAddCount: number;
+  /** Paid order lines bought at its deal prices. */
+  purchaseCount: number;
+  /** Units paid at its deal prices. */
+  soldQuantity: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -36,6 +44,11 @@ export interface DealProduct {
   discountPercent: number;
   quantityLimit: number | null;
   soldQuantity: number;
+  /** Paid order lines bought at the deal price (soldQuantity counts their units). */
+  purchaseCount: number;
+  /** Times the product was put in a basket at the deal price, and the units. */
+  basketAddCount: number;
+  basketAddQuantity: number;
   remainingQuantity: number | null;
   /** Largest discount that still covers the product's cost. */
   maxDiscountWithoutLoss: number;

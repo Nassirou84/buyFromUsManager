@@ -133,6 +133,22 @@ export const DealsView: React.FC = () => {
               </p>
               {deal.description && <p className="text-xs text-[#565e74] dark:text-slate-400 line-clamp-2">{deal.description}</p>}
               <p className="text-xs font-semibold text-[#004ac6] dark:text-blue-400">{t('deal_product_count', { count: deal.productCount })}</p>
+              <dl className="grid grid-cols-4 gap-1 p-2 rounded-lg bg-[#f8f9ff] dark:bg-gray-800/60 text-center">
+                {([
+                  ['visibility', 'stats_views_label', deal.clickCount, 'stats_views_hint'],
+                  ['shopping_bag', 'stats_basket_adds_label', deal.basketAddCount, 'stats_basket_adds_hint'],
+                  ['payments', 'stats_purchases_label', deal.purchaseCount, 'stats_purchases_hint'],
+                  ['inventory', 'stats_units_sold_label', deal.soldQuantity, 'stats_units_sold_hint'],
+                ] as const).map(([icon, label, value, hint]) => (
+                  <div key={label} className="flex flex-col items-center gap-0.5" title={t(hint)}>
+                    <dt className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-[#565e74] dark:text-slate-400">
+                      <Icon name={icon} className="text-[12px]" />
+                      {t(label)}
+                    </dt>
+                    <dd className="text-sm font-bold tabular-nums text-[#0b1c30] dark:text-white">{value ?? 0}</dd>
+                  </div>
+                ))}
+              </dl>
 
               <div className="mt-auto pt-3 border-t border-[#eff4ff] dark:border-gray-800 flex items-center justify-between gap-2">
                 <label className="inline-flex items-center gap-2 cursor-pointer">

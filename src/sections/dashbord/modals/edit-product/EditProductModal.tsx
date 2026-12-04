@@ -173,6 +173,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
             preserveInitialPricing
             onImagesUploaded={(uploaded) => autoPolish.polishProductUploads(uploaded, values.title)}
             polishingImageUrls={autoPolish.polishingImageUrls}
+            failedImageUrls={autoPolish.failedImageUrls}
+            onRetryImage={(image) => autoPolish.polishProductUploads([image], values.title)}
           />
         )}
 
@@ -186,6 +188,13 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
             submitLabel={t('save_changes')}
             isSaving={isPending}
             polishingVariantIds={autoPolish.polishingVariantIds}
+            failedVariantIds={autoPolish.failedVariantIds}
+            onRetryVariantImage={(id) => {
+              const variant = values.variants.find((v) => v.id === id);
+              if (variant?.imageFile) {
+                autoPolish.polishVariantUpload(id, variant.imageFile, [values.title, variant.title].filter(Boolean).join(' - '));
+              }
+            }}
             onVariantImageUploaded={(id, file) =>
               autoPolish.polishVariantUpload(
                 id,

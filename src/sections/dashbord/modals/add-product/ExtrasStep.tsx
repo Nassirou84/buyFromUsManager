@@ -16,6 +16,9 @@ interface ExtrasStepProps {
   isSaving?: boolean;
   /** Variants whose scraped image is still being polished by the AI. */
   polishingVariantIds?: string[];
+  /** Variants whose image the AI could not edit. */
+  failedVariantIds?: string[];
+  onRetryVariantImage?: (id: string) => void;
   /** Called when the admin uploads a variant image, to polish it with the AI. */
   onVariantImageUploaded?: (id: string, file: File) => void;
 }
@@ -29,6 +32,8 @@ export const ExtrasStep: React.FC<ExtrasStepProps> = ({
   submitLabel,
   isSaving,
   polishingVariantIds,
+  failedVariantIds,
+  onRetryVariantImage,
   onVariantImageUploaded,
 }) => {
   const { t } = useLocales();
@@ -56,6 +61,8 @@ export const ExtrasStep: React.FC<ExtrasStepProps> = ({
           sourceCost={values.usdPrice}
           onChange={(v) => setField('variants', v)}
           polishingIds={polishingVariantIds}
+          failedIds={failedVariantIds}
+          onRetryImage={onRetryVariantImage}
           onImageUploaded={onVariantImageUploaded}
         />
       </div>

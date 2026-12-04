@@ -31,6 +31,9 @@ interface ReviewStepProps {
   onImagesUploaded?: (uploaded: ProductImage[]) => void;
   /** Urls of product photos the AI is still polishing. */
   polishingImageUrls?: string[];
+  /** Urls of product photos the AI could not edit. */
+  failedImageUrls?: string[];
+  onRetryImage?: (image: ProductImage) => void;
 }
 
 export const ReviewStep: React.FC<ReviewStepProps> = ({
@@ -46,6 +49,8 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
   submitLabel,
   onImagesUploaded,
   polishingImageUrls,
+  failedImageUrls,
+  onRetryImage,
 }) => {
   const { t } = useLocales();
 
@@ -259,6 +264,8 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             onChange={(v) => setField('images', v)}
             onUploaded={onImagesUploaded}
             polishingUrls={polishingImageUrls}
+            failedUrls={failedImageUrls}
+            onRetry={onRetryImage}
           />
           <StockToggle
             title={t('seller_choice')}

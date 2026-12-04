@@ -14,7 +14,7 @@ import { MARKETPLACE_LABELS, SIZE_TYPES, SizeType, STEP_ORDER, Step } from './co
 import { ExtrasStep } from './ExtrasStep';
 import { HelperMenu } from './HelperMenu';
 import { ImageGenerationModal, type GeneratedImagesResult } from './ImageGenerationModal';
-import { polishVariantImages } from './polish-variant-images';
+import { polishVariantImages, type VariantToPolish } from './polish-variant-images';
 import { useAutoPolishUploads } from './use-auto-polish';
 import { ReviewStep } from './ReviewStep';
 import { SourceStep } from './SourceStep';
@@ -96,6 +96,8 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
   // The product just published, for the related-products / compatible-vehicles follow-up.
   const [imageGenOpen, setImageGenOpen] = useState(false);
   const [polishingVariantIds, setPolishingVariantIds] = useState<string[]>([]);
+  // Scraped variants whose image the AI could not edit (they keep the scraped image).
+  const [failedScrapedVariantIds, setFailedScrapedVariantIds] = useState<string[]>([]);
   // Bumped on each scrape, so a previous scrape's polishing results are dropped.
   const polishRunRef = useRef(0);
   // Variant images and product photos the admin uploads are polished by the AI as soon as they are picked.
@@ -110,16 +112,8 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
 
   const backToCatalog = (): void => router.push(CATALOG_HREF);
 
-  // Each scraped variant image is downloaded and polished by the AI (resolution and shadows only, PNG/JPEG).
-  // A result only replaces the image if the admin has not changed it meanwhile; failures keep the original.
-  const polishScrapedVariantImages = (variants: ProductVariant[], productTitle: string): void => {
-    const run = ++polishRunRef.current;
-    const toPolish = variants
-      .filter((v) => v.image)
-      .map((v) => ({ id: v.id, url: v.image, title: [productTitle, v.title].filter(Boolean).join(' - ') }));
-    setPolishingVariantIds(toPolish.map((v) => v.id));
-    if (toPolish.length === 0) return;
-
+  // Polishes scraped variant images within the given scrape run; results of an older run are dropped.
+  const runScrapedVariantPolish = (toPolish: VariantToPolish[], run: number): void => {
     void polishVariantImages(
       toPolish,
       (id, url, file) => {
@@ -132,11 +126,45 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
         if (run !== polishRunRef.current) return;
         setPolishingVariantIds((prev) => prev.filter((p) => p !== id));
       },
+      (id) => {
+        if (run !== polishRunRef.current) return;
+        setFailedScrapedVariantIds((prev) => [...prev, id]);
+      },
     ).then((failed) => {
       if (run !== polishRunRef.current) return;
       if (failed > 0) toast.error(t('variant_images_polish_failed', { count: failed }));
       else toast.success(t('variant_images_polished', { count: toPolish.length }));
     });
+  };
+
+  const variantPolishTitle = (variantTitle: string | undefined, productTitle: string): string =>
+    [productTitle, variantTitle].filter(Boolean).join(' - ');
+
+  // Each scraped variant image is downloaded and polished by the AI (resolution and shadows only, PNG/JPEG).
+  // A result only replaces the image if the admin has not changed it meanwhile; failures keep the original.
+  const polishScrapedVariantImages = (variants: ProductVariant[], productTitle: string): void => {
+    const run = ++polishRunRef.current;
+    const toPolish = variants
+      .filter((v) => v.image)
+      .map((v) => ({ id: v.id, url: v.image, title: variantPolishTitle(v.title, productTitle) }));
+    setPolishingVariantIds(toPolish.map((v) => v.id));
+    setFailedScrapedVariantIds([]);
+    if (toPolish.length === 0) return;
+    runScrapedVariantPolish(toPolish, run);
+  };
+
+  // Runs the AI edit again on a flagged variant image: an upload goes up again, a scraped image is downloaded again.
+  const retryVariantImage = (id: string): void => {
+    const variant = values.variants.find((v) => v.id === id);
+    if (!variant?.image) return;
+    const title = variantPolishTitle(variant.title, values.title);
+    setFailedScrapedVariantIds((prev) => prev.filter((p) => p !== id));
+    if (variant.imageFile) {
+      autoPolish.polishVariantUpload(id, variant.imageFile, title);
+      return;
+    }
+    setPolishingVariantIds((prev) => [...prev, id]);
+    runScrapedVariantPolish([{ id, url: variant.image, title }], polishRunRef.current);
   };
 
   const handleScrape = async () => {
@@ -194,6 +222,7 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
   const handleManualStart = () => {
     polishRunRef.current++;
     setPolishingVariantIds([]);
+    setFailedScrapedVariantIds([]);
     setScrapedFrom(null);
     setField('images', []);
     setField('details', []);
@@ -377,6 +406,8 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
             aiLoading={aiLoading}
             onImagesUploaded={(uploaded) => autoPolish.polishProductUploads(uploaded, values.title)}
             polishingImageUrls={autoPolish.polishingImageUrls}
+            failedImageUrls={autoPolish.failedImageUrls}
+            onRetryImage={(image) => autoPolish.polishProductUploads([image], values.title)}
           />
         )}
 
@@ -389,13 +420,17 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
             onCancel={backToCatalog}
             isSaving={isSaving}
             polishingVariantIds={[...polishingVariantIds, ...autoPolish.polishingVariantIds]}
-            onVariantImageUploaded={(id, file) =>
+            failedVariantIds={[...failedScrapedVariantIds, ...autoPolish.failedVariantIds]}
+            onRetryVariantImage={retryVariantImage}
+            onVariantImageUploaded={(id, file) => {
+              // A new image replaces the scraped one, so its failure no longer applies.
+              setFailedScrapedVariantIds((prev) => prev.filter((p) => p !== id));
               autoPolish.polishVariantUpload(
                 id,
                 file,
                 [values.title, values.variants.find((v) => v.id === id)?.title].filter(Boolean).join(' - '),
-              )
-            }
+              );
+            }}
           />
         )}
       </div>
