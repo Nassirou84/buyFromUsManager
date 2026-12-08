@@ -1,6 +1,13 @@
+/** standard: the storefront's collections; gift: shown with their products in the app's Discover > Gifts section. */
+export const COLLECTION_TYPES = ['standard', 'gift'] as const;
+export type CollectionType = (typeof COLLECTION_TYPES)[number];
+
 /** A merchandising collection (api ProductCollection, /api/admin/collections). */
 export interface ProductCollection {
   id: number;
+  /** Public URL part, made from the title on creation and kept afterwards; null until the backfill for old ones. */
+  slug: string | null;
+  type: CollectionType;
   title: string;
   description: string | null;
   imageUrl: string | null;
@@ -16,7 +23,7 @@ export interface ProductCollection {
   updatedAt: string;
 }
 
-export type ProductCollectionPayload = Pick<ProductCollection, 'title' | 'description' | 'imageUrl' | 'color' | 'isActive' | 'displayOnHomePage'>;
+export type ProductCollectionPayload = Pick<ProductCollection, 'type' | 'title' | 'description' | 'imageUrl' | 'color' | 'isActive' | 'displayOnHomePage'>;
 
 /** A product of a collection, as /api/admin/collections/{id}/products lists it (in the order it was added). */
 export interface CollectionProduct {

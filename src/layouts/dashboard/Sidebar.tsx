@@ -1,6 +1,6 @@
 import useLocales from '@/locales/use-locales';
 import React from 'react';
-import { BadgePercent, Bus, CircleHelp, Cloud, ExternalLink, GalleryHorizontal, Layers, Package, PanelLeftClose, PanelLeftOpen, Settings, Star, Tag, Truck, Undo2, UserCog, Users } from "lucide-react";
+import { BadgePercent, Bus, CircleHelp, Cloud, ExternalLink, GalleryHorizontal, GalleryHorizontalEnd, Layers, Package, PanelLeftClose, PanelLeftOpen, Settings, Star, Tag, Truck, Undo2, UserCog, Users } from "lucide-react";
 import Link from 'next/link';
 import { useIsSuperAdmin } from '@/auth/hooks';
 import useGetOrderSummary from '@/api/order/get-summary';
@@ -14,6 +14,7 @@ export type NavigationPath =
   | 'store-customers'
   | 'promotions-coupons'
   | 'banners-merchandising'
+  | 'homepage-slider'
   | 'collections'
   | 'deals'
   | 'faqs'
@@ -29,6 +30,7 @@ export const NAV_HREFS: Record<NavigationPath, string> = {
   'store-customers': '/dashboard/store-customers',
   'promotions-coupons': '/dashboard/promotions-coupons',
   'banners-merchandising': '/dashboard/banners-merchandising',
+  'homepage-slider': '/dashboard/homepage-slider',
   'collections': '/dashboard/collections',
   'deals': '/dashboard/deals',
   'faqs': '/dashboard/faqs',
@@ -61,6 +63,7 @@ const NAV_SECTIONS: {
     items: [
       { key: 'promotions-coupons', labelKey: 'nav_promotions_coupons', icon: Tag },
       { key: 'banners-merchandising', labelKey: 'nav_banners_merchandising', icon: GalleryHorizontal },
+      { key: 'homepage-slider', labelKey: 'nav_homepage_slider', icon: GalleryHorizontalEnd },
       { key: 'collections', labelKey: 'nav_collections', icon: Layers },
       { key: 'deals', labelKey: 'nav_deals', icon: BadgePercent },
       { key: 'faqs', labelKey: 'nav_faqs', icon: CircleHelp },

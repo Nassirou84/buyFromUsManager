@@ -71,6 +71,8 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
   const [isAutoAssigning, setIsAutoAssigning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isAddDriverOpen, setIsAddDriverOpen] = useState(false);
+  // Delivery date the admin must pick before a batch assignment can go out.
+  const [batchDeliveryDate, setBatchDeliveryDate] = useState('');
   // Initiated returns waiting to be collected, and which of them are selected.
   const [collectionReturns, setCollectionReturns] = useState<CollectionReturn[]>([]);
   const [selectedReturnIds, setSelectedReturnIds] = useState<Set<string>>(new Set());
@@ -267,18 +269,24 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
       toast.error(t('fleet_toast_no_selection'));
       return;
     }
+    if (!batchDeliveryDate) {
+      toast.error(t('fleet_toast_no_delivery_date'));
+      return;
+    }
 
     batchAssignDelivery(
       {
         driver_id: batchCourier.id,
         // DispatchOrder.id holds the order uid (see mapOrderToDispatch).
         orders: selectedOrders.map((o) => ({ uid: o.id })),
+        delivery_date: batchDeliveryDate,
       },
       {
         onSuccess: () => {
           // Drop the assigned orders from the queue and bump the courier's load so
           // the UI updates immediately, then let the server data win on refetch.
           onUpdateDispatchOrders(dispatchOrders.filter((o) => !o.isSelected));
+          setBatchDeliveryDate('');
           onUpdateCouriers(
             couriers.map((c) =>
               c.id === batchCourier.id
@@ -713,9 +721,18 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                   {t('fleet_selected', { count: selectedOrdersCount })}
                 </span>
                 <span className="text-[#737686]">→</span>
+                <input
+                  value={batchDeliveryDate}
+                  onChange={(e) => setBatchDeliveryDate(e.target.value)}
+                  min={new Date().toISOString().slice(0, 10)}
+                  aria-label={t('fleet_delivery_date_label')}
+                  title={t('fleet_delivery_date_label')}
+                  className="h-7 px-2 text-[11px] text-[#0b1c30] dark:text-white bg-white dark:bg-gray-800 border border-[#e5eeff] dark:border-slate-700 rounded focus:outline-none focus:ring-1 focus:ring-[#2563eb]"
+                  type="date"
+                />
                 <button
                   onClick={handleBatchAssign}
-                  disabled={isBatchAssigning}
+                  disabled={isBatchAssigning || !batchDeliveryDate}
                   className="px-2.5 py-0.5 bg-[#2563eb] text-white rounded text-[11px] hover:bg-[#004ac6] transition-colors font-semibold disabled:opacity-60"
                   type="button"
                 >

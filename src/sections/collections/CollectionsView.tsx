@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from '@/components/lucide-icon';
-import type { ProductCollection, ProductCollectionPayload } from '@/types/collection';
+import { COLLECTION_TYPES, type CollectionType, type ProductCollection, type ProductCollectionPayload } from '@/types/collection';
 import useGetCollections, { GET_COLLECTIONS_QUERY_KEY } from '@/api/collection/get-collections';
 import useSaveCollection from '@/api/collection/save-collection';
 import { CollectionFormModal } from './CollectionFormModal';
@@ -19,6 +19,8 @@ export const CollectionsView: React.FC = () => {
   // undefined: form closed; null: creating; a collection: editing it.
   const [editing, setEditing] = useState<ProductCollection | null | undefined>(undefined);
   const [managing, setManaging] = useState<ProductCollection | null>(null);
+  const [typeFilter, setTypeFilter] = useState<CollectionType | 'all'>('all');
+  const shown = typeFilter === 'all' ? collections : collections.filter((c) => (c.type ?? 'standard') === typeFilter);
 
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: GET_COLLECTIONS_QUERY_KEY });
@@ -87,6 +89,27 @@ export const CollectionsView: React.FC = () => {
         </button>
       </div>
 
+      {collections.length > 0 && (
+        <div role="tablist" aria-label={t('collection_field_type')} className="flex gap-1 p-1 mb-5 w-fit rounded-xl bg-[#eff4ff] dark:bg-slate-800">
+          {(['all', ...COLLECTION_TYPES] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={typeFilter === value}
+              onClick={() => setTypeFilter(value)}
+              className={`px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold transition-colors ${
+                typeFilter === value
+                  ? 'bg-white dark:bg-[#131b2e] text-[#004ac6] dark:text-blue-300 shadow-xs'
+                  : 'text-[#565e74] dark:text-slate-400 hover:text-[#0b1c30] dark:hover:text-white'
+              }`}
+            >
+              {t(value === 'all' ? 'collection_filter_all' : `collection_filter_${value}`)}
+            </button>
+          ))}
+        </div>
+      )}
+
       {isLoading && <div className="p-6 text-sm text-[#565e74] dark:text-slate-400">{t('collections_loading')}</div>}
 
       {isError && (
@@ -113,7 +136,10 @@ export const CollectionsView: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {collections.map((collection) => (
+        {!isLoading && !isError && collections.length > 0 && shown.length === 0 && (
+          <p className="col-span-full p-6 text-sm text-[#565e74] dark:text-slate-400">{t('collections_none_of_type')}</p>
+        )}
+        {shown.map((collection) => (
           <article
             key={collection.id}
             className={`bg-white dark:bg-[#131b2e] rounded-xl shadow-xs border border-[#e5eeff] dark:border-gray-800 overflow-hidden flex flex-col hover:shadow-md transition-shadow ${
@@ -138,6 +164,12 @@ export const CollectionsView: React.FC = () => {
               >
                 {t(collection.isActive ? 'collection_status_active' : 'collection_status_inactive')}
               </span>
+              {collection.type === 'gift' && (
+                <span className="absolute bottom-4 left-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-white text-[#0b1c30] shadow-xs">
+                  <Icon name="card_giftcard" className="text-[13px]" />
+                  {t('collection_type_gift')}
+                </span>
+              )}
               {collection.displayOnHomePage && (
                 <span
                   className="absolute top-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#004ac6] text-white"
@@ -154,6 +186,9 @@ export const CollectionsView: React.FC = () => {
                 <span className="mt-1 w-3 h-3 rounded-full shrink-0 border border-black/10" style={{ backgroundColor: collection.color }} title={collection.color} />
                 <h3 className="text-base font-semibold text-[#0b1c30] dark:text-white line-clamp-2">{collection.title}</h3>
               </div>
+              {collection.slug && (
+                <p className="text-[11px] font-mono text-[#737686] dark:text-slate-500 truncate" title={t('collection_slug')}>/{collection.slug}</p>
+              )}
               {collection.description && (
                 <p className="text-xs text-[#565e74] dark:text-slate-400 line-clamp-2">{collection.description}</p>
               )}
