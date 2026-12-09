@@ -99,7 +99,7 @@ export type SetField = ReturnType<typeof useProductForm>['setField'];
 // Uploaded files go out as binary `images[]` parts; scraped remote URLs as `imageUrls[]`.
 export function buildProductFormData(values: ProductFormValues): FormData {
   const { images, details, features, keywords, variants, ...rest } = values;
-  // Flot Care: used products are only covered by the 10-day return, never by the extended warranty.
+  // Flot Care: used products are only covered by the 5-day return, never by the extended warranty.
   if (rest.productCondition === 'used') rest.extendedWarranty = false;
   const fd = new FormData();
   Object.entries(rest).forEach(([key, value]) => fd.append(key, String(value)));
