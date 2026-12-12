@@ -101,7 +101,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 </h3>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-[11px] font-mono text-[#737686] dark:text-slate-400">
-                    {t('sku_label', { sku: product.uid })}
+                    {t('views_label', { count: product.viewCount ?? 0 })}
                   </span>
                   <span className="text-[10.5px] text-slate-400">{t('lastUpdated', { time: Moment(product.updatedAt).fromNow() })}</span>
                 </div>

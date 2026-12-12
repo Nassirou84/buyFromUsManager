@@ -14,7 +14,9 @@ import {
   useGetRatings,
 } from '@/api/rating/get-ratings';
 import { useSetRatingLive } from '@/api/rating/set-rating-live';
+import { GET_RATINGS_SUMMARY_QUERY_KEY } from '@/api/rating/get-ratings-summary';
 import { ProductThumb, ReturnsPagination } from '@/sections/returns-rmas/components';
+import { RatingsSummaryCards } from './RatingsSummaryCards';
 
 const formatDate = (iso: string): string => {
   const d = new Date(iso);
@@ -228,6 +230,8 @@ export const RatingsView: React.FC = () => {
               : prev,
           );
           void queryClient.invalidateQueries({ queryKey: [GET_RATINGS_QUERY_KEY] });
+          // The API dropped its cached summary on publish, so the cards can refresh at once.
+          void queryClient.invalidateQueries({ queryKey: GET_RATINGS_SUMMARY_QUERY_KEY });
           toast.success(t(updated.isLive ? 'ratings_toast_published' : 'ratings_toast_unpublished'));
         },
         onError: () => {
@@ -253,6 +257,8 @@ export const RatingsView: React.FC = () => {
         </div>
         <p className="text-[13px] text-[#565e74] dark:text-slate-400 max-w-2xl">{t('ratings_desc')}</p>
       </div>
+
+      <RatingsSummaryCards />
 
       {isLoading ? (
         <div className="p-6 text-sm text-[#565e74] dark:text-slate-400 flex items-center gap-2">

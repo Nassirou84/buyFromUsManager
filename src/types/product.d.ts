@@ -34,6 +34,7 @@ interface Product {
   goodForAdd?: boolean;
   status?: string;
   uid?: string | null;
+  viewCount?: number;
   lastScrappingAt?: string;
   productCondition?: string;
   acceptReturn?: boolean;

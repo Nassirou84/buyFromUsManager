@@ -55,7 +55,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({
     pageItems.push(totalPages);
   }
 
-  const getSourceBadge = (product: Product) => {
+  const getSourceLabel = (product: Product) => {
     const base = 'px-2 py-0.5 border text-[10.5px] font-bold rounded uppercase tracking-wider';
     const seller = product.seller?.toLowerCase();
     const styles: Record<string, string> = {
@@ -78,6 +78,25 @@ export const ProductTable: React.FC<ProductTableProps> = ({
       <span className={`${base} ${styles[seller] ?? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}`}>
         {product.seller}
       </span>
+    );
+  };
+
+  // The supplier name opens the page the product was scraped from, when there is one.
+  const getSourceBadge = (product: Product) => {
+    const label = getSourceLabel(product);
+    const url = product.scrappingUrl?.trim();
+    if (!url || !/^https?:\/\//i.test(url)) return label;
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={t('view_on_supplier_site')}
+        aria-label={`${product.seller || t('direct_caps')} – ${t('view_on_supplier_site')}`}
+        className="inline-flex rounded hover:opacity-80 hover:underline underline-offset-2 transition-opacity"
+      >
+        {label}
+      </a>
     );
   };
 
@@ -209,7 +228,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({
                         </div>
                         <div className="flex items-center gap-2 mt-1">
                           <span className="text-[11px] font-mono text-[#737686] dark:text-slate-400">
-                            {t('sku_label', { sku: product.uid })}
+                            {t('views_label', { count: product.viewCount ?? 0 })}
                           </span>
                           <span className="text-[10.5px] text-slate-400">{t('lastUpdated', { time: Moment(product.updatedAt).fromNow() })}</span>
                         </div>

@@ -2,6 +2,7 @@ import useLocales from '@/locales/use-locales';
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Icon } from '@/components/lucide-icon';
+import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { FaqBlockElement, FaqCategory, FaqElementType, FaqItem } from './types';
 import { JsonExportModal } from './JsonExportModal';
 import { CategoryFormValues, CategoryModal } from './CategoryModal';
@@ -32,6 +33,29 @@ const BLOCK_INPUT = 'bg-white dark:bg-[#131b2e] rounded-lg text-[#0b1c30] dark:t
 const ICON_BTN = 'p-1.5 rounded text-[#565e74] dark:text-slate-400 hover:bg-[#e5eeff] dark:hover:bg-slate-700 transition-colors';
 const TOOLBAR_BTN = 'flex items-center gap-1.5 px-2.5 py-1.5 bg-white dark:bg-[#131b2e] hover:bg-[#2563eb] hover:text-white text-[#0b1c30] dark:text-white rounded-lg shadow-2xs text-[11px] font-medium transition-all';
 
+/** A question's storefront votes: yes, no and the share of yes ("No votes yet" without any). */
+const VoteCounts: React.FC<{ item: FaqItem; t: (key: string, options?: Record<string, unknown>) => string }> = ({ item, t }) => {
+  const helpful = item.helpfulCount ?? 0;
+  const notHelpful = item.notHelpfulCount ?? 0;
+  const total = helpful + notHelpful;
+  if (total === 0) {
+    return <span className="text-[11px] text-[#737686]">{t('faqs_votes_none')}</span>;
+  }
+  return (
+    <span className="flex items-center gap-2 text-[11px] font-semibold tabular-nums" title={t('faqs_votes_title')}>
+      <span className="flex items-center gap-1 text-[#00714a] dark:text-emerald-400" aria-label={t('faqs_votes_helpful', { count: helpful })}>
+        <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+        {helpful}
+      </span>
+      <span className="flex items-center gap-1 text-[#ba1a1a] dark:text-rose-400" aria-label={t('faqs_votes_not_helpful', { count: notHelpful })}>
+        <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
+        {notHelpful}
+      </span>
+      <span className="text-[#565e74] dark:text-slate-400">{Math.round((helpful / total) * 100)}%</span>
+    </span>
+  );
+};
+
 export const FaqsView: React.FC<FaqsViewProps> = ({ categories, onUpdateCategories, onPublish, onSaveCategory }) => {
   const { t } = useLocales();
   const [selectedCatId, setSelectedCatId] = useState<string>(categories[0]?.id || '');
@@ -47,6 +71,10 @@ export const FaqsView: React.FC<FaqsViewProps> = ({ categories, onUpdateCategori
   const activeFaq = currentCategory?.items.find((f) => f.id === selectedFaqId) || currentCategory?.items[0];
 
   const totalFaqs = categories.reduce((sum, c) => sum + (c.items.length || c.faqsCount), 0);
+  // Every storefront vote, all questions together, for the satisfaction KPI.
+  const allItems = categories.flatMap((c) => c.items);
+  const helpfulVotes = allItems.reduce((sum, item) => sum + (item.helpfulCount ?? 0), 0);
+  const totalVotes = helpfulVotes + allItems.reduce((sum, item) => sum + (item.notHelpfulCount ?? 0), 0);
 
   const updateActiveFaq = (updater: (prev: FaqItem) => FaqItem) => {
     if (!activeFaq || !currentCategory) return;
@@ -142,7 +170,7 @@ export const FaqsView: React.FC<FaqsViewProps> = ({ categories, onUpdateCategori
       published: true,
       highlight: false,
       tags: ['Storefront', 'Support'],
-      satisfactionRate: 0.95,
+      satisfactionRate: 0,
       elements: [{ id: `el-p-${Date.now()}`, type: 'paragraph', text: t('faqs_new_answer') }],
     };
     const updatedItems = [...currentCategory.items, newFaq];
@@ -192,6 +220,9 @@ export const FaqsView: React.FC<FaqsViewProps> = ({ categories, onUpdateCategori
       id: `faq-${Date.now().toString().slice(-4)}`,
       order: currentCategory.items.length + 1,
       question: t('faqs_copy_suffix', { question: activeFaq.question }),
+      // The copy is a new question: the original's votes stay with it.
+      helpfulCount: 0,
+      notHelpfulCount: 0,
     };
     const updatedItems = [...currentCategory.items, duplicated];
     onUpdateCategories(
@@ -250,9 +281,9 @@ export const FaqsView: React.FC<FaqsViewProps> = ({ categories, onUpdateCategori
     },
     {
       label: t('faqs_kpi_satisfaction'),
-      value: '94.2%',
-      delta: <span className="text-[11px] text-[#004ac6] dark:text-blue-400 font-semibold">↑ 1.8%</span>,
-      note: t('faqs_kpi_satisfaction_note', { votes: '1 480' }),
+      value: totalVotes > 0 ? `${((helpfulVotes / totalVotes) * 100).toFixed(1)}%` : '—',
+      delta: null,
+      note: totalVotes > 0 ? t('faqs_kpi_satisfaction_votes', { count: totalVotes }) : t('faqs_votes_none'),
       icon: 'thumb_up',
       iconBox: 'bg-[#dae2fd] text-[#131b2e]',
     },
@@ -533,6 +564,7 @@ export const FaqsView: React.FC<FaqsViewProps> = ({ categories, onUpdateCategori
                     <span className={`w-2 h-2 rounded-full inline-block ${activeFaq.published ? 'bg-[#2563eb]' : 'bg-[#737686]'}`}></span>
                     {activeFaq.published ? t('faqs_status_published') : t('faqs_status_draft')}
                   </span>
+                  <VoteCounts item={activeFaq} t={t} />
                 </div>
                 <div className="flex items-center gap-1">
                   <button type="button" className={ICON_BTN} title={t('faqs_duplicate')} onClick={handleDuplicateFaq}>
@@ -948,6 +980,7 @@ export const FaqsView: React.FC<FaqsViewProps> = ({ categories, onUpdateCategori
                   </div>
 
                   <div className="flex items-center gap-2.5 shrink-0">
+                    <VoteCounts item={item} t={t} />
                     <span
                       className={`w-2.5 h-2.5 rounded-full inline-block ${item.published ? 'bg-[#2563eb]' : 'bg-[#737686]'}`}
                       title={item.published ? t('faqs_online') : t('faqs_disabled')}

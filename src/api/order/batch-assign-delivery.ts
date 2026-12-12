@@ -6,6 +6,8 @@ export interface BatchAssignDeliveryPayload {
   driver_id: number | string;
   // Orders to route, identified by their uid.
   orders: { uid: string }[];
+  // Date the driver is scheduled to deliver these orders, as YYYY-MM-DD.
+  delivery_date: string;
 }
 
 interface BatchAssignDeliveryResponse {

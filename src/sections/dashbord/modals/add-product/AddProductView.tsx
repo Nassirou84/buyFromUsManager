@@ -193,7 +193,7 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
         productCondition: toCondition(data.productCondition),
         usdPrice: Math.ceil(data.usdPrice ?? 0),
         available: data.isAvailable ?? true,
-        acceptReturn: data.acceptReturn ?? false,
+        acceptReturn: data.acceptReturn ?? true,
         sellerChoice: data.sellerChoice ?? false,
         primeDelivery: data.primeDelivery ?? false,
         returnPolicy: data.returnPolicy ?? '',

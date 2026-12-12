@@ -25,6 +25,9 @@ export interface FaqItem {
   tags: string[];
   cta?: { label: string; url: string } | null;
   satisfactionRate: number;
+  /** Storefront answers to "Was this helpful?" (read-only: the save ignores them). */
+  helpfulCount?: number;
+  notHelpfulCount?: number;
 }
 
 export interface FaqCategory {

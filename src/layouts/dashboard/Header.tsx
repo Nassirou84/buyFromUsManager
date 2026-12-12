@@ -86,6 +86,8 @@ export const Header: React.FC<HeaderProps> = ({
         return t('breadcrumb_orders_fulfillment');
       case 'returns-rmas':
         return t('breadcrumb_returns_rmas');
+      case 'inventory':
+        return t('breadcrumb_inventory');
       case 'delivery-fleet':
         return t('breadcrumb_delivery_fleet');
       case 'store-customers':
@@ -94,6 +96,8 @@ export const Header: React.FC<HeaderProps> = ({
         return t('breadcrumb_promotions_coupons');
       case 'banners-merchandising':
         return t('breadcrumb_banners_merchandising');
+      case 'homepage-slider':
+        return t('breadcrumb_homepage_slider');
       case 'collections':
         return t('breadcrumb_collections');
       case 'deals':

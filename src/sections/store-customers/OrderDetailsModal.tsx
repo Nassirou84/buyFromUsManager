@@ -2,6 +2,7 @@ import useLocales from '@/locales/use-locales';
 import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { isAxiosError } from 'axios';
 import { Icon } from '@/components/lucide-icon';
 import {
   AlertDialog,
@@ -13,11 +14,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import useEditOrderDetails from '@/api/user/edit-order-details';
-import useCancelOrder from '@/api/user/cancel-order';
+import useCancelOrder, { type OrderCancellationResolution } from '@/api/user/cancel-order';
 import useResendOrderConfirmation from '@/api/user/resend-order-confirmation';
 import { GET_CUSTOMER_ORDERS_QUERY_KEY } from '@/api/user/get-customer-orders';
 import useGetOrder from '@/api/user/get-order';
+import useGetCancellationOptions from '@/api/user/get-cancellation-options';
 import { CustomerOrder } from './types';
 import { mapApiOrder } from './mapper';
 import { PaymentIcon, storefrontProductUrl } from './shared';
@@ -75,6 +78,15 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ isOpen, on
   // Confirmation dialogs for the footer's destructive / outward-facing actions.
   const [isResendDialogOpen, setIsResendDialogOpen] = useState(false);
   const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
+  // How the customer of a paid order gets their money back: the admin must pick one, nothing is preselected.
+  const [cancelResolution, setCancelResolution] = useState<OrderCancellationResolution | null>(null);
+  // What the order allows (refund and/or credit, the amounts), fetched when the cancel dialog opens.
+  const {
+    data: cancellationOptions,
+    isLoading: isLoadingCancellationOptions,
+    isError: cancellationOptionsFailed,
+    refetch: refetchCancellationOptions,
+  } = useGetCancellationOptions(orderProp?.orderNumber, isCancelDialogOpen);
   const [addressForm, setAddressForm] = useState({
     fullName: '',
     street: '',
@@ -171,16 +183,23 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ isOpen, on
 
   const handleCancelOrder = () => {
     if (!order) return;
+    if (!cancellationOptions || (cancellationOptions.resolutionRequired && !cancelResolution)) return;
+    const resolution = cancellationOptions.resolutionRequired && cancelResolution ? cancelResolution : undefined;
     cancelOrder(
-      { uid: order.orderNumber },
+      { uid: order.orderNumber, resolution },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
           setOrder((prev) => (prev ? { ...prev, deliveryStatus: 'cancelled' } : prev));
           queryClient.invalidateQueries({ queryKey: [GET_CUSTOMER_ORDERS_QUERY_KEY] });
           setIsCancelDialogOpen(false);
           toast.success(t('customers_order_cancelled'));
+          // Cancelled all the same: only the customer's email failed, so do not cancel again.
+          if (result?.customerNotified === false) toast.warning(t('customers_order_cancelled_not_notified'));
         },
-        onError: () => toast.error(t('customers_order_cancel_error')),
+        onError: (error) => {
+          const code = isAxiosError(error) ? (error.response?.data as { error?: string } | undefined)?.error : undefined;
+          toast.error(t(`customers_order_cancel_error_${code}`, { defaultValue: t('customers_order_cancel_error') }));
+        },
       }
     );
   };
@@ -188,6 +207,8 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ isOpen, on
   if (!isOpen || !order) return null;
 
   const canCancel = CANCELLABLE_STATUSES.includes(order.deliveryStatus);
+  const canConfirmCancel =
+    !!cancellationOptions && (!cancellationOptions.resolutionRequired || !!cancelResolution) && !isCancelling;
 
   const isCancelled = order.deliveryStatus === 'cancelled';
   // Index of the current status in the lifecycle; -1 if the backend sent an unknown value.
@@ -581,7 +602,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ isOpen, on
             </button>
             <button
               type="button"
-              onClick={() => setIsCancelDialogOpen(true)}
+              onClick={() => { setCancelResolution(null); setIsCancelDialogOpen(true); }}
               disabled={!canCancel || isCancelling}
               title={!canCancel ? t(`customers_order_status_${order.deliveryStatus}`, { defaultValue: order.deliveryStatus }) : undefined}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#ba1a1a] hover:bg-[#93000a] text-white text-[13px] rounded-lg transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#ba1a1a]"
@@ -619,10 +640,92 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({ isOpen, on
             <AlertDialogTitle>{t('customers_order_cancel_confirm_title')}</AlertDialogTitle>
             <AlertDialogDescription>{t('customers_order_cancel_confirm')}</AlertDialogDescription>
           </AlertDialogHeader>
+
+          {isLoadingCancellationOptions && (
+            <p className="flex items-center gap-2 py-1 text-[13px] text-[#565e74] dark:text-slate-400">
+              <Icon name="progress_activity" className="text-[16px] animate-spin" />
+              {t('customers_order_cancel_options_loading')}
+            </p>
+          )}
+
+          {cancellationOptionsFailed && (
+            <div className="flex items-center justify-between gap-3 py-1">
+              <span className="text-[13px] text-red-600">{t('customers_order_cancel_options_failed')}</span>
+              <button
+                type="button"
+                onClick={() => void refetchCancellationOptions()}
+                className="px-3 py-1.5 text-xs font-semibold text-[#004ac6] dark:text-blue-400 hover:bg-[#eff4ff] dark:hover:bg-slate-800 rounded-lg transition-colors"
+              >
+                {t('customers_order_cancel_options_retry')}
+              </button>
+            </div>
+          )}
+
+          {cancellationOptions?.resolutionRequired && (
+            <div className="flex flex-col gap-2 py-1">
+              <span id="cancel-resolution-title" className="text-[12px] font-semibold text-[#565e74] dark:text-slate-400 uppercase tracking-wider">
+                {t('customers_order_cancel_resolution_title', { amount: formatWithCurrency(cancellationOptions.totalAmount) })}
+              </span>
+              <RadioGroup
+                value={cancelResolution ?? ''}
+                onValueChange={(value) => setCancelResolution(value as OrderCancellationResolution)}
+                aria-labelledby="cancel-resolution-title"
+                className="gap-2"
+              >
+                {(['refund', 'credit'] as const).map((value) => {
+                  const isAvailable = cancellationOptions.resolutions.includes(value);
+                  // A refund only sends the card / mobile money part back; the rest is credited either way.
+                  const description =
+                    value === 'refund'
+                      ? !isAvailable
+                        ? t(cancellationOptions.gatewayAmount > 0 ? 'customers_order_cancel_resolution_credit_unavailable' : 'customers_order_cancel_resolution_refund_unavailable')
+                        : cancellationOptions.creditAmount > 0
+                          ? t('customers_order_cancel_resolution_refund_split', {
+                              refund: formatWithCurrency(cancellationOptions.gatewayAmount),
+                              credit: formatWithCurrency(cancellationOptions.creditAmount),
+                            })
+                          : t('customers_order_cancel_resolution_refund_desc', { amount: formatWithCurrency(cancellationOptions.gatewayAmount) })
+                      : isAvailable
+                        ? t('customers_order_cancel_resolution_credit_desc', { amount: formatWithCurrency(cancellationOptions.totalAmount) })
+                        : t('customers_order_cancel_resolution_credit_unavailable');
+                  return (
+                    <label
+                      key={value}
+                      htmlFor={`cancel-resolution-${value}`}
+                      className={`flex items-start gap-2.5 px-3 py-2.5 rounded-lg border transition-colors ${
+                        !isAvailable
+                          ? 'border-[#e5eeff] dark:border-slate-800 opacity-60 cursor-not-allowed'
+                          : cancelResolution === value
+                            ? 'border-[#2563eb] bg-[#eff4ff] dark:bg-slate-800 cursor-pointer'
+                            : 'border-[#e5eeff] dark:border-slate-800 hover:bg-[#f8f9ff] dark:hover:bg-slate-800/50 cursor-pointer'
+                      }`}
+                    >
+                      <RadioGroupItem
+                        value={value}
+                        id={`cancel-resolution-${value}`}
+                        disabled={!isAvailable}
+                        aria-label={t(`customers_order_cancel_resolution_${value}`)}
+                        aria-describedby={`cancel-resolution-${value}-desc`}
+                        className="mt-0.5"
+                      />
+                      <span className="flex flex-col">
+                        <span className="text-[13px] font-semibold text-[#0b1c30] dark:text-white">{t(`customers_order_cancel_resolution_${value}`)}</span>
+                        <span id={`cancel-resolution-${value}-desc`} className="text-[11px] text-[#565e74] dark:text-slate-400">{description}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </RadioGroup>
+              {!cancelResolution && (
+                <p className="text-[11px] text-[#565e74] dark:text-slate-400">{t('customers_order_cancel_resolution_required')}</p>
+              )}
+            </div>
+          )}
+
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isCancelling}>{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              disabled={isCancelling}
+              disabled={!canConfirmCancel}
               onClick={(e) => { e.preventDefault(); handleCancelOrder(); }}
               className="bg-[#ba1a1a] hover:bg-[#93000a] focus-visible:ring-[#ba1a1a]"
             >

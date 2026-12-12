@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from '@/components/lucide-icon';
 import { CollectionReturn, Courier, CourierStatus, DispatchOrder, RouteStop } from './types';
 import { AddDriverModal, NewDriverPayload } from './modals/AddDriverModal';
+import { FleetSummaryCards, FleetSummaryPill } from './FleetSummary';
 import useCreateDriver from '@/api/user/create-driver';
 import useGetDrivers, { ApiDriver, GET_DRIVERS_QUERY_KEY } from '@/api/user/get-drivers';
 import useGetOrdersAwaitingDelivery, { GET_ORDERS_AWAITING_DELIVERY_QUERY_KEY } from '@/api/order/get-orders-awaiting-delivery';
@@ -40,8 +41,6 @@ const STATUS_LABEL_KEYS: Record<CourierStatus, string> = {
 };
 
 const CARD = 'bg-white dark:bg-[#131b2e] rounded-xl border border-[#e5eeff] dark:border-slate-800 shadow-2xs';
-const KPI_LABEL = 'text-[11px] font-semibold text-[#565e74] dark:text-slate-400 uppercase tracking-wider';
-const KPI_FOOT = 'mt-4 pt-2.5 flex items-center justify-between text-[#565e74] dark:text-slate-400 text-[11px] bg-[#eff4ff]/60 dark:bg-slate-800/60 px-2.5 py-1.5 rounded-lg';
 
 const matchesFilter = (c: Courier, filter: RosterFilter) => {
   if (filter === 'All') return true;
@@ -71,6 +70,8 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
   const [isAutoAssigning, setIsAutoAssigning] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isAddDriverOpen, setIsAddDriverOpen] = useState(false);
+  // Delivery date the admin must pick before a batch assignment can go out.
+  const [batchDeliveryDate, setBatchDeliveryDate] = useState('');
   // Initiated returns waiting to be collected, and which of them are selected.
   const [collectionReturns, setCollectionReturns] = useState<CollectionReturn[]>([]);
   const [selectedReturnIds, setSelectedReturnIds] = useState<Set<string>>(new Set());
@@ -267,18 +268,24 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
       toast.error(t('fleet_toast_no_selection'));
       return;
     }
+    if (!batchDeliveryDate) {
+      toast.error(t('fleet_toast_no_delivery_date'));
+      return;
+    }
 
     batchAssignDelivery(
       {
         driver_id: batchCourier.id,
         // DispatchOrder.id holds the order uid (see mapOrderToDispatch).
         orders: selectedOrders.map((o) => ({ uid: o.id })),
+        delivery_date: batchDeliveryDate,
       },
       {
         onSuccess: () => {
           // Drop the assigned orders from the queue and bump the courier's load so
           // the UI updates immediately, then let the server data win on refetch.
           onUpdateDispatchOrders(dispatchOrders.filter((o) => !o.isSelected));
+          setBatchDeliveryDate('');
           onUpdateCouriers(
             couriers.map((c) =>
               c.id === batchCourier.id
@@ -434,17 +441,7 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
 
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-2xl font-bold text-[#0b1c30] dark:text-white tracking-tight">{t('fleet_title')}</h1>
-            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-[#e5eeff] dark:bg-slate-800 rounded-full">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#004ac6] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#004ac6]"></span>
-              </span>
-              <span className="text-[11px] text-[#0b1c30] dark:text-slate-200">{t('fleet_active_couriers', { count: 18 })}</span>
-              <span className="text-[#737686] text-[11px]">•</span>
-              <span className="text-[11px] text-[#0b1c30] dark:text-white font-semibold">{t('fleet_sla', { value: '94.6%' })}</span>
-              <span className="text-[#737686] text-[11px]">•</span>
-              <span className="text-[11px] text-[#565e74] dark:text-slate-300">{t('fleet_zones', { count: 3 })}</span>
-            </div>
+            <FleetSummaryPill />
           </div>
 
           <p className="text-[13px] text-[#565e74] dark:text-slate-400 max-w-3xl">{t('fleet_desc')}</p>
@@ -483,89 +480,7 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
       </div>
 
       {/* KPI tier */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className={`${CARD} p-5 flex flex-col justify-between`}>
-          <div className="flex items-start justify-between">
-            <div>
-              <span className={KPI_LABEL}>{t('fleet_kpi_on_duty')}</span>
-              <div className="flex items-baseline gap-1.5 mt-1.5">
-                <span className="text-2xl text-[#0b1c30] dark:text-white font-bold">18</span>
-                <span className="text-[13px] text-[#565e74] dark:text-slate-400">{t('fleet_of_drivers', { count: 22 })}</span>
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-[#eff4ff] dark:bg-slate-800 flex items-center justify-center text-[#004ac6] dark:text-blue-400">
-              <Icon name="two_wheeler" className="text-[22px]" />
-            </div>
-          </div>
-          <div className={KPI_FOOT}>
-            <span className="text-[#004ac6] dark:text-blue-400 font-semibold">{t('fleet_n_en_route', { count: 14 })}</span>
-            <span>{t('fleet_n_idle', { count: 4 })}</span>
-            <span>{t('fleet_n_break', { count: 2 })}</span>
-          </div>
-        </div>
-
-        <div className={`${CARD} p-5 flex flex-col justify-between`}>
-          <div className="flex items-start justify-between">
-            <div>
-              <span className={KPI_LABEL}>{t('fleet_kpi_in_transit')}</span>
-              <div className="flex items-baseline gap-1.5 mt-1.5">
-                <span className="text-2xl text-[#0b1c30] dark:text-white font-bold">64</span>
-                <span className="text-[13px] text-[#004ac6] dark:text-blue-400 font-semibold">{t('fleet_vs_peak', { value: '+18.4%' })}</span>
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-[#eff4ff] dark:bg-slate-800 flex items-center justify-center text-[#004ac6] dark:text-blue-400">
-              <Icon name="local_shipping" className="text-[22px]" />
-            </div>
-          </div>
-          <div className={KPI_FOOT}>
-            <span>{t('fleet_zone_sf_metro')}: <strong>38</strong></span>
-            <span>{t('fleet_zone_east_bay')}: <strong>16</strong></span>
-            <span>{t('fleet_zone_peninsula')}: <strong>10</strong></span>
-          </div>
-        </div>
-
-        <div className={`${CARD} p-5 flex flex-col justify-between`}>
-          <div className="flex items-start justify-between">
-            <div>
-              <span className={KPI_LABEL}>{t('fleet_kpi_unassigned')}</span>
-              <div className="flex items-baseline gap-1.5 mt-1.5">
-                <span className="text-2xl text-[#bc4800] font-bold">{dispatchOrders.length}</span>
-                <span className="text-[13px] text-[#565e74] dark:text-slate-400">{t('fleet_orders_ready')}</span>
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-[#ffdbcd] flex items-center justify-center text-[#bc4800]">
-              <Icon name="pending_actions" className="text-[22px]" />
-            </div>
-          </div>
-          <div className={KPI_FOOT}>
-            <span className="text-[#bc4800] font-semibold">{t('fleet_oldest_waiting', { time: '18m' })}</span>
-            <span>{t('fleet_n_vip', { count: 3 })}</span>
-          </div>
-        </div>
-
-        <div className={`${CARD} p-5 flex flex-col justify-between`}>
-          <div className="flex items-start justify-between">
-            <div>
-              <span className={KPI_LABEL}>{t('fleet_kpi_avg_window')}</span>
-              <div className="flex items-baseline gap-1.5 mt-1.5">
-                <span className="text-2xl text-[#0b1c30] dark:text-white font-bold">
-                  42<span className="text-[13px] font-normal">m</span>
-                </span>
-                <span className="text-[11px] text-[#004ac6] dark:text-blue-400 font-medium">{t('fleet_target', { value: '<60m' })}</span>
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-[#eff4ff] dark:bg-slate-800 flex items-center justify-center text-[#004ac6] dark:text-blue-400">
-              <Icon name="timer" className="text-[22px]" />
-            </div>
-          </div>
-          <div className="mt-4 pt-2.5 flex items-center gap-1.5">
-            <div className="w-full bg-[#e5eeff] dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-              <div className="bg-[#2563eb] h-full rounded-full" style={{ width: '70%' }}></div>
-            </div>
-            <span className="text-[11px] text-[#565e74] dark:text-slate-400 whitespace-nowrap">{t('fleet_target_budget', { value: '70%' })}</span>
-          </div>
-        </div>
-      </div>
+      <FleetSummaryCards />
 
       {/* Dual-panel operations grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -713,9 +628,18 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                   {t('fleet_selected', { count: selectedOrdersCount })}
                 </span>
                 <span className="text-[#737686]">→</span>
+                <input
+                  value={batchDeliveryDate}
+                  onChange={(e) => setBatchDeliveryDate(e.target.value)}
+                  min={new Date().toISOString().slice(0, 10)}
+                  aria-label={t('fleet_delivery_date_label')}
+                  title={t('fleet_delivery_date_label')}
+                  className="h-7 px-2 text-[11px] text-[#0b1c30] dark:text-white bg-white dark:bg-gray-800 border border-[#e5eeff] dark:border-slate-700 rounded focus:outline-none focus:ring-1 focus:ring-[#2563eb]"
+                  type="date"
+                />
                 <button
                   onClick={handleBatchAssign}
-                  disabled={isBatchAssigning}
+                  disabled={isBatchAssigning || !batchDeliveryDate}
                   className="px-2.5 py-0.5 bg-[#2563eb] text-white rounded text-[11px] hover:bg-[#004ac6] transition-colors font-semibold disabled:opacity-60"
                   type="button"
                 >

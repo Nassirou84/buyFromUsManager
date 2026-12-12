@@ -53,6 +53,8 @@ export interface ApiAssignDelivery {
   startedAt?: string | null;
   completedAt?: string | null;
   signedName?: string | null;
+  // Date the driver is scheduled to deliver this stop, chosen by the admin when assigning.
+  scheduledFor?: string | null;
   isCompleted: boolean;
   // The driver has started this trip but not yet completed it.
   isStarted?: boolean | null;

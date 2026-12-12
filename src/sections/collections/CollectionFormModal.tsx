@@ -2,7 +2,7 @@ import useLocales from '@/locales/use-locales';
 import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Icon } from '@/components/lucide-icon';
-import type { ProductCollection, ProductCollectionPayload } from '@/types/collection';
+import { COLLECTION_TYPES, type CollectionType, type ProductCollection, type ProductCollectionPayload } from '@/types/collection';
 import { uploadCollectionImage } from '@/api/collection/upload-collection-image';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -21,9 +21,12 @@ const inputClass =
   'w-full h-10 px-3.5 text-sm text-[#0b1c30] dark:text-white bg-[#eff4ff] dark:bg-gray-800 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#004ac6]';
 const labelClass = 'text-xs font-semibold text-[#0b1c30] dark:text-gray-200';
 
-/** Create / edit a collection: title, description, image, colour, whether it is active and on the homepage. */
+const TYPE_ICONS: Record<CollectionType, string> = { standard: 'style', gift: 'card_giftcard' };
+
+/** Create / edit a collection: type, title, description, image, colour, whether it is active and on the homepage. */
 export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({ onClose, onSave, initialData, isSaving = false }) => {
   const { t } = useLocales();
+  const [type, setType] = useState<CollectionType>(initialData?.type ?? 'standard');
   const [title, setTitle] = useState(initialData?.title ?? '');
   const [description, setDescription] = useState(initialData?.description ?? '');
   const [color, setColor] = useState(initialData?.color ?? DEFAULT_COLOR);
@@ -82,7 +85,7 @@ export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({ onClos
       }
     }
 
-    onSave({ title: title.trim(), description: description.trim() || null, imageUrl, color: color.toUpperCase(), isActive, displayOnHomePage });
+    onSave({ type, title: title.trim(), description: description.trim() || null, imageUrl, color: color.toUpperCase(), isActive, displayOnHomePage });
   };
 
   return (
@@ -112,6 +115,34 @@ export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({ onClos
 
         <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
+            <span id="collection-type-label" className={labelClass}>{t('collection_field_type')}</span>
+            <div role="radiogroup" aria-labelledby="collection-type-label" className="grid grid-cols-2 gap-2">
+              {COLLECTION_TYPES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={type === value}
+                  aria-label={t(`collection_type_${value}`)}
+                  aria-describedby={`collection-type-${value}-hint`}
+                  onClick={() => setType(value)}
+                  className={`flex items-start gap-2.5 p-3 rounded-lg border text-left transition-colors ${
+                    type === value
+                      ? 'border-[#004ac6] bg-[#eff4ff] dark:bg-gray-800 ring-1 ring-[#004ac6]'
+                      : 'border-[#e5eeff] dark:border-gray-700 hover:border-[#004ac6]/50'
+                  }`}
+                >
+                  <Icon name={TYPE_ICONS[value]} className={`text-[18px] mt-0.5 ${type === value ? 'text-[#004ac6] dark:text-blue-400' : 'text-[#737686]'}`} />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-xs font-semibold text-[#0b1c30] dark:text-white">{t(`collection_type_${value}`)}</span>
+                    <span id={`collection-type-${value}-hint`} className="text-[11px] text-gray-500 dark:text-gray-400">{t(`collection_type_${value}_hint`)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
             <label htmlFor="collection-title" className={labelClass}>{t('collection_field_title')}</label>
             <input
               id="collection-title"
@@ -123,6 +154,11 @@ export const CollectionFormModal: React.FC<CollectionFormModalProps> = ({ onClos
               required
               type="text"
             />
+            {initialData?.slug && (
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                {t('collection_slug')} <span className="font-mono text-[#0b1c30] dark:text-gray-200">{initialData.slug}</span> · {t('collection_slug_hint')}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">
