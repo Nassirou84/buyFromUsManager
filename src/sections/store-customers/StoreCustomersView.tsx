@@ -6,8 +6,9 @@ import { toast } from 'sonner';
 import { Icon } from '@/components/lucide-icon';
 import { GET_CUSTOMER_DETAIL_QUERY_KEY } from '@/api/user/get-customers';
 import { Customer, CustomerSegment } from './types';
-import { CARD, KPI_LABEL, TH, TD, PaymentIcon } from './shared';
+import { CARD, TH, TD, PaymentIcon } from './shared';
 import { RECENT_ORDER_DAYS } from './mapper';
+import { CustomersSummaryCards } from './CustomersSummaryCards';
 
 interface StoreCustomersViewProps {
   customers: Customer[];
@@ -128,72 +129,7 @@ export const StoreCustomersView: React.FC<StoreCustomersViewProps> = ({
       </div>
 
       {/* KPI cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className={`${CARD} p-5 flex flex-col justify-between`}>
-          <div className="flex items-center justify-between pb-2">
-            <span className={KPI_LABEL}>{t('customers_kpi_active')}</span>
-            <div className="w-9 h-9 rounded-lg bg-[#eff4ff] dark:bg-slate-800 flex items-center justify-center text-[#004ac6] dark:text-blue-400">
-              <Icon name="groups" className="text-[20px]" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl font-bold text-[#0b1c30] dark:text-white">{totalItems.toLocaleString()}</span>
-            <span className="inline-flex items-center text-[11px] text-[#004ac6] dark:text-blue-400 font-semibold">
-              <Icon name="trending_up" className="text-[14px]" />
-              +12.4%
-            </span>
-          </div>
-          <span className="text-[11px] text-[#565e74] dark:text-slate-400 pt-1">{t('customers_kpi_active_note')}</span>
-        </div>
-
-        <div className={`${CARD} p-5 flex flex-col justify-between`}>
-          <div className="flex items-center justify-between pb-2">
-            <span className={KPI_LABEL}>{t('customers_kpi_new')}</span>
-            <div className="w-9 h-9 rounded-lg bg-[#eff4ff] dark:bg-slate-800 flex items-center justify-center text-[#2563eb]">
-              <Icon name="person_add" className="text-[20px]" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl font-bold text-[#0b1c30] dark:text-white">348</span>
-            <span className="inline-flex items-center text-[11px] text-[#004ac6] dark:text-blue-400 font-semibold">
-              <Icon name="arrow_upward" className="text-[14px]" />
-              +8.1%
-            </span>
-          </div>
-          <span className="text-[11px] text-[#565e74] dark:text-slate-400 pt-1">{t('customers_kpi_new_note')}</span>
-        </div>
-
-        <div className={`${CARD} p-5 flex flex-col justify-between`}>
-          <div className="flex items-center justify-between pb-2">
-            <span className={KPI_LABEL}>{t('customers_kpi_basket')}</span>
-            <div className="w-9 h-9 rounded-lg bg-[#ffdbcd] flex items-center justify-center text-[#bc4800]">
-              <Icon name="shopping_bag" className="text-[20px]" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl font-bold text-[#0b1c30] dark:text-white">
-              184,500 <span className="text-[11px] font-normal text-[#565e74] dark:text-slate-400">FCFA</span>
-            </span>
-          </div>
-          <span className="text-[11px] text-[#565e74] dark:text-slate-400 pt-1">{t('customers_kpi_basket_note')}</span>
-        </div>
-
-        <div className={`${CARD} p-5 flex flex-col justify-between`}>
-          <div className="flex items-center justify-between pb-2">
-            <span className={KPI_LABEL}>{t('customers_kpi_repeat')}</span>
-            <div className="w-9 h-9 rounded-lg bg-[#eff4ff] dark:bg-slate-800 flex items-center justify-center text-[#004ac6] dark:text-blue-400">
-              <Icon name="verified_user" className="text-[20px]" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl font-bold text-[#0b1c30] dark:text-white">41.8%</span>
-            <span className="text-[11px] text-[#565e74] dark:text-slate-400 font-medium">{t('customers_kpi_repeat_note')}</span>
-          </div>
-          <div className="w-full bg-[#e5eeff] dark:bg-slate-700 h-1.5 rounded-full mt-2 overflow-hidden">
-            <div className="bg-[#2563eb] h-full rounded-full" style={{ width: '41.8%' }}></div>
-          </div>
-        </div>
-      </div>
+      <CustomersSummaryCards />
 
       {/* Search toolbar */}
       <div className={`${CARD} p-5`}>

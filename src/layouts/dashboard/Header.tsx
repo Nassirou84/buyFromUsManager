@@ -86,6 +86,8 @@ export const Header: React.FC<HeaderProps> = ({
         return t('breadcrumb_orders_fulfillment');
       case 'returns-rmas':
         return t('breadcrumb_returns_rmas');
+      case 'inventory':
+        return t('breadcrumb_inventory');
       case 'delivery-fleet':
         return t('breadcrumb_delivery_fleet');
       case 'store-customers':
