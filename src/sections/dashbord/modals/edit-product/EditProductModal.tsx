@@ -42,7 +42,12 @@ const toFormValues = (product: Product): Partial<ProductFormValues> => ({
   customerSays: product.customerSays ?? '',
   overallRating: product.overallRating ?? 0,
   overallRatingsCounts: product.overallRatingsCounts ?? 0,
-  images: (product.photos ?? []).filter((p) => !!p?.url).map((p) => ({ url: p.url })),
+  // The form and the API both treat the first image as the cover, but photos come back in storage order
+  // (the cover can be last), so the cover is moved to the front. The rest keep their order.
+  images: (product.photos ?? [])
+    .filter((p) => !!p?.url)
+    .sort((a, b) => Number(Boolean(b.isCover)) - Number(Boolean(a.isCover)))
+    .map((p) => ({ url: p.url })),
   details: (product.details ?? []).map((d) => ({ name: d.name, value: d.value })),
   features: [...(product.features ?? [])],
   keywords: [...(product.keywords ?? [])],

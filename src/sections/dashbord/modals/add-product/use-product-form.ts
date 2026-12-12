@@ -56,7 +56,7 @@ const INITIAL_VALUES: ProductFormValues = {
   retailPrice: 0,
   description: '',
   available: true,
-  acceptReturn: false,
+  acceptReturn: true,
   sellerChoice: false,
   primeDelivery: false,
   showConditionChart: false,
