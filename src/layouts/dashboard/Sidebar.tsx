@@ -1,6 +1,6 @@
 import useLocales from '@/locales/use-locales';
 import React from 'react';
-import { BadgePercent, Bus, CircleHelp, Cloud, ExternalLink, GalleryHorizontal, GalleryHorizontalEnd, Layers, Package, PanelLeftClose, PanelLeftOpen, Settings, Star, Tag, Truck, Undo2, UserCog, Users, Warehouse } from "lucide-react";
+import { BadgePercent, Bus, CircleHelp, ExternalLink, GalleryHorizontal, GalleryHorizontalEnd, Layers, Package, PanelLeftClose, PanelLeftOpen, Settings, Star, Tag, Truck, Undo2, UserCog, Users, Warehouse } from "lucide-react";
 import Link from 'next/link';
 import { useIsSuperAdmin } from '@/auth/hooks';
 import useGetOrderSummary from '@/api/order/get-summary';
@@ -180,21 +180,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Footer Area */}
       <div className="p-3 border-t border-[#f0f4ff] dark:border-slate-800 bg-white dark:bg-[#131b2e] flex flex-col gap-2">
-        <div className="flex items-center justify-between px-3 py-2 bg-[#eff4ff] dark:bg-slate-800/80 rounded-lg">
-          <div className="flex items-center gap-2 overflow-hidden">
-            <span className="relative flex h-2 w-2 flex-shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#004ac6] opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#004ac6]"></span>
-            </span>
-            {!collapsed && (
-              <span className="text-[11.5px] font-medium text-[#0b1c30] dark:text-slate-200 truncate">
-                {t('scrapers_active_nodes', { count: 4 })}
-              </span>
-            )}
-          </div>
-          <Cloud size={16} className="text-[#737686] flex-shrink-0" />
-        </div>
-
         {/* Header actions, shown here instead of in the header on narrow screens */}
         <div className={`lg:hidden flex items-center ${collapsed ? 'flex-col gap-1' : 'justify-between'} px-1`}>
           <Link

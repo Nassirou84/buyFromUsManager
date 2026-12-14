@@ -3,7 +3,6 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useDebounce } from 'use-debounce';
 import { DropshipProduct, ScraperChannelStats, MarkupRule } from '../types';
-import { ScraperTicker } from './ScraperTicker';
 import { CatalogHeader } from './CatalogHeader';
 import { CatalogSummary } from './CatalogSummary';
 import { CatalogFilterBar, FilterTab, ViewMode } from './CatalogFilterBar';
@@ -265,17 +264,14 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* 1. Active Scraping Engine Ticker */}
-      <ScraperTicker />
-
-      {/* 2. Header & Actions */}
+      {/* 1. Header & Actions */}
       <CatalogHeader
         onSyncAll={() => setIsSyncModalOpen(true)}
         onManageCategories={() => setIsCategoriesModalOpen(true)}
         onAddNewProduct={(mode) => router.push(addProductHref(mode))}
       />
 
-      {/* 3. 4 KPI Cards */}
+      {/* 2. 4 KPI Cards */}
       <CatalogSummary
         productSummary={summary?.product ?? {
           count: 0,
@@ -298,7 +294,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         }}
       />
 
-      {/* 4. Filter Ribbon and Secondary Search */}
+      {/* 3. Filter Ribbon and Secondary Search */}
       <CatalogFilterBar
         activeTab={activeTab}
         onTabChange={(tab) => {
@@ -322,7 +318,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         counts={counts}
       />
 
-      {/* 5. Bulk Actions Bar (Conditional or visible when items selected) */}
+      {/* 4. Bulk Actions Bar (Conditional or visible when items selected) */}
       <BulkActionsBar
         selectedCount={selectedIds.length}
         onClearSelection={handleClearSelection}
@@ -334,7 +330,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         onManageRelations={handleManageRelations}
       />
 
-      {/* 6. Products Table or Grid */}
+      {/* 5. Products Table or Grid */}
       {viewMode === 'table' ? (
         <ProductTable
           products={allProducts?.products || []}
@@ -365,7 +361,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         />
       )}
 
-      {/* 7. Bottom Cards: Scraper Throughput & Pricing Markup Logic */}
+      {/* 6. Bottom Cards: Scraper Throughput & Pricing Markup Logic */}
 
       <div className="">
         <ScraperThroughputCards
