@@ -18,7 +18,7 @@ interface AddCategoryFormProps {
 export const AddCategoryForm: React.FC<AddCategoryFormProps> = ({ onSubmit, onCancel }) => {
   const { t } = useLocales();
   const [name, setName] = useState('');
-  const [icon, setIcon] = useState('checkroom');
+  const [icon, setIcon] = useState(AVAILABLE_ICONS[0]);
   const [description, setDescription] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -64,7 +64,7 @@ export const AddCategoryForm: React.FC<AddCategoryFormProps> = ({ onSubmit, onCa
       <div className="flex flex-col gap-1">
         <span className="text-[11px] font-semibold text-[#565e74] dark:text-slate-400">{t('chooseIcon')}</span>
         <div className="flex flex-wrap gap-1">
-          {AVAILABLE_ICONS.slice(0, 7).map((iconName) => (
+          {AVAILABLE_ICONS.map((iconName) => (
             <button
               key={iconName}
               type="button"
