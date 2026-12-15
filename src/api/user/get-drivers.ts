@@ -12,6 +12,7 @@ export type ApiDriver = {
   allAssignedDeliveries?: number | null;
   allPendingDeliveries?: number | null;
   allCompletedDeliveries?: number | null;
+  isGrantedAccess?: boolean | null;
 };
 
 export const getDrivers = async (

@@ -42,6 +42,8 @@ export type ApiCustomer = {
   lastSevenDaysOrdersCount?: number | null;
   // Only returned by the single-customer endpoint (GET /users/{id}).
   addresses?: ApiCustomerAddress[] | null;
+  /** Store credit balance, in whole currency units (GET /users/{id}). */
+  creditBalance?: number | null;
 };
 
 export const getCustomers = async (

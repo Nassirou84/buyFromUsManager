@@ -7,7 +7,9 @@ import { CollectionReturn, Courier, CourierStatus, DispatchOrder, RouteStop } fr
 import { AddDriverModal, NewDriverPayload } from './modals/AddDriverModal';
 import { FleetSummaryCards, FleetSummaryPill } from './FleetSummary';
 import useCreateDriver from '@/api/user/create-driver';
+import useToggleDriverAccess from '@/api/user/toggle-driver-access';
 import useGetDrivers, { ApiDriver, GET_DRIVERS_QUERY_KEY } from '@/api/user/get-drivers';
+import { useIsSuperAdmin } from '@/auth/hooks';
 import useGetOrdersAwaitingDelivery, { GET_ORDERS_AWAITING_DELIVERY_QUERY_KEY } from '@/api/order/get-orders-awaiting-delivery';
 import useBatchAssignDelivery from '@/api/order/batch-assign-delivery';
 import useBatchAssignReturnCollection from '@/api/order/batch-assign-return-collection';
@@ -59,6 +61,8 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
   const { t } = useLocales();
   const queryClient = useQueryClient();
   const { mutate: createDriver, isPending: isCreatingDriver } = useCreateDriver();
+  const { mutate: toggleDriverAccess, variables: pendingDriverId, isPending: isTogglingDriverAccess } = useToggleDriverAccess();
+  const isSuperAdmin = useIsSuperAdmin();
   const { mutate: batchAssignDelivery, isPending: isBatchAssigning } = useBatchAssignDelivery();
   const { mutate: batchAssignReturnCollection, isPending: isAssigningReturns } = useBatchAssignReturnCollection();
   const { data: driversData } = useGetDrivers();
@@ -127,6 +131,7 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
       currentStops: pending,
       assignedCount: driver.allAssignedDeliveries ?? 0,
       completedCount: driver.allCompletedDeliveries ?? 0,
+      isGrantedAccess: driver.isGrantedAccess ?? false,
     };
   };
 
@@ -373,6 +378,23 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
     });
   };
 
+  // Super-admin only (enforced server-side too): flips whether the driver can log in.
+  const handleToggleDriverAccess = (courier: Courier) => {
+    const driverId = Number(courier.id);
+    toggleDriverAccess(driverId, {
+      onSuccess: (data) => {
+        onUpdateCouriers(
+          couriers.map((c) => (c.id === courier.id ? { ...c, isGrantedAccess: data.isGrantedAccess } : c))
+        );
+        queryClient.invalidateQueries({ queryKey: [GET_DRIVERS_QUERY_KEY] });
+        toast.success(t('fleet_driver_access_updated'));
+      },
+      onError: () => {
+        toast.error(t('fleet_driver_access_update_failed'));
+      },
+    });
+  };
+
   const filteredCouriers = couriers.filter((c) => matchesFilter(c, activeRosterFilter));
   const countFor = (filter: RosterFilter) => couriers.filter((c) => matchesFilter(c, filter)).length;
 
@@ -578,6 +600,25 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                         <span className="text-[11px] text-[#565e74] dark:text-slate-400 font-medium">{t('fleet_completed_deliveries')}</span>
                       </div>
                     </div>
+
+                    {isSuperAdmin && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleDriverAccess(courier);
+                        }}
+                        disabled={isTogglingDriverAccess && pendingDriverId === Number(courier.id)}
+                        className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+                          courier.isGrantedAccess
+                            ? 'bg-[#ffdbcd] text-[#943700] hover:bg-[#ffcbb5]'
+                            : 'bg-[#dae2fd] text-[#004ac6] hover:bg-[#c6d2fb]'
+                        }`}
+                        type="button"
+                      >
+                        <Icon name={courier.isGrantedAccess ? 'lock' : 'verified_user'} className="text-[14px]" />
+                        {t(courier.isGrantedAccess ? 'fleet_disable_driver_access' : 'fleet_grant_driver_access')}
+                      </button>
+                    )}
                   </div>
                 );
               })}

@@ -7,10 +7,12 @@ import { Customer } from '@/sections/store-customers/types';
 
 interface CustomerHeaderProps {
   customer: Customer;
+  /** Buttons shown on the right of the heading. */
+  actions?: React.ReactNode;
 }
 
 /** Page heading with the customer name, id and (for VIP Gold) the gold badge. */
-export const CustomerHeader: React.FC<CustomerHeaderProps> = ({ customer }) => {
+export const CustomerHeader: React.FC<CustomerHeaderProps> = ({ customer, actions }) => {
   const { t } = useLocales();
 
   return (
@@ -29,6 +31,7 @@ export const CustomerHeader: React.FC<CustomerHeaderProps> = ({ customer }) => {
           </span>
         )}
       </div>
+      {actions}
     </div>
   );
 };
