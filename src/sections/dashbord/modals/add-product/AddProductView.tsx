@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { calculateRetailPrice } from '@/utils/flot-pricing';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import useLocales from '@/locales/use-locales';
@@ -34,6 +35,9 @@ type AiVariant = { title?: string; name?: string; price?: number; image?: string
 // each existing variant's price and image, matched by `sourceIndex` (the AI may drop or
 // merge variants, so positions shift), else by title then position, falling back to the
 // AI/usd price for genuinely new variants.
+/** A variant's retail price from its source price with the Flot pricing method (the price as is when unusable). */
+const variantRetail = (sourcePrice: number): number => calculateRetailPrice(sourcePrice)?.retail ?? sourcePrice;
+
 const mergeAiVariants = (
   generated: AiVariant[],
   existing: ProductVariant[],
@@ -49,7 +53,7 @@ const mergeAiVariants = (
     return {
       id: `variant-${Date.now()}-${i}`,
       title,
-      price: prior ? prior.price : Number(v.price ?? fallbackPrice ?? 0),
+      price: prior ? prior.price : variantRetail(Number(v.price ?? fallbackPrice ?? 0)),
       // Keep the original scraped source price so recalculation stays idempotent.
       sourcePrice: prior?.sourcePrice ?? Number(v.price ?? fallbackPrice ?? 0),
       image: prior?.image ?? '',
@@ -177,7 +181,8 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
         (v: { title?: string; name?: string; price?: number; image?: unknown }, i: number) => ({
           id: `variant-${Date.now()}-${i}`,
           title: String(v.title ?? v.name ?? ''),
-          price: Number(v.price ?? data.usdPrice ?? 0),
+          // Retail from the Flot pricing method; the scraped price is kept as the variant's source price.
+          price: variantRetail(Number(v.price ?? data.usdPrice ?? 0)),
           sourcePrice: Number(v.price ?? data.usdPrice ?? 0),
           image: typeof v.image === 'string' && /^https?:\/\//.test(v.image) ? v.image : '',
         }),
@@ -191,7 +196,8 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
         scrappingUrl: data.scrappingUrl ?? url,
         supplierInfo: toMarketplace(data.seller),
         productCondition: toCondition(data.productCondition),
-        usdPrice: Math.ceil(data.usdPrice ?? 0),
+        // The source cost is used as scraped (to the cent): the pricing method never changes it.
+        usdPrice: Math.round((data.usdPrice ?? 0) * 100) / 100,
         available: data.isAvailable ?? true,
         acceptReturn: data.acceptReturn ?? true,
         sellerChoice: data.sellerChoice ?? false,
