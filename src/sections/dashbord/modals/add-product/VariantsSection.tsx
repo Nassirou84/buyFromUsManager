@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { calculateRetailPrice } from '@/utils/flot-pricing';
 import useLocales from '@/locales/use-locales';
 import { Icon } from '@/components/lucide-icon';
 import { Input } from '@/components/ui/input';
@@ -65,13 +66,15 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({
     onChange([]);
   };
 
-  // Scale each variant by the product's markup (retail price over source cost), applied to
-  // the original scraped source price so recalculation stays idempotent. Variants keep their
-  // relative differences while fitting the estimated margin.
-  const markupMultiplier = sourceCost > 0 ? defaultPrice / sourceCost : 0;
+  // Price each variant with the Flot pricing method from its own source price (the scraped one when known,
+  // so recalculating twice gives the same prices). A variant without a usable price falls back to the
+  // product's source cost.
+  const canRecalculate = variants.some((v) => calculateRetailPrice(v.sourcePrice ?? v.price) ?? calculateRetailPrice(sourceCost));
   const handleRecalculatePrices = () => {
-    if (markupMultiplier <= 0) return;
-    onChange(variants.map((v) => ({ ...v, price: Math.round((v.sourcePrice ?? v.price) * markupMultiplier) })));
+    onChange(variants.map((v) => {
+      const pricing = calculateRetailPrice(v.sourcePrice ?? v.price) ?? calculateRetailPrice(sourceCost);
+      return pricing ? { ...v, price: pricing.retail } : v;
+    }));
   };
 
   return (
@@ -199,7 +202,7 @@ export const VariantsSection: React.FC<VariantsSectionProps> = ({
           <button
             type="button"
             onClick={handleRecalculatePrices}
-            disabled={markupMultiplier <= 0}
+            disabled={!canRecalculate}
             className="flex items-center gap-1.5 text-[13px] font-bold text-[#004ac6] dark:text-blue-400 hover:underline cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:no-underline"
           >
             <Icon name="autorenew" className="text-[16px]" />

@@ -9,6 +9,8 @@ export interface Courier {
   assignedCount?: number;
   completedCount?: number;
   email?: string;
+  // Whether the driver can currently log in (admin toggle-access flow).
+  isGrantedAccess?: boolean;
   // Fleet metadata the backend doesn't model yet; only present on mock/sample couriers.
   vehicleType?: 'electric_car' | 'pedal_bike' | 'local_shipping';
   vehicleNumber?: string;

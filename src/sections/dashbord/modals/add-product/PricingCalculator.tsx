@@ -1,6 +1,7 @@
 import React from 'react';
 import useLocales from '@/locales/use-locales';
 import { Input } from '@/components/ui/input';
+import { PricingBreakdown } from '@/sections/dashbord/components/common/PricingBreakdown';
 
 interface PricingCalculatorProps {
   cost: number;
@@ -55,6 +56,9 @@ export const PricingCalculator: React.FC<PricingCalculatorProps> = ({
           <span className="font-bold text-[#004ac6] dark:text-blue-400 font-mono">${(retailPrice - cost).toFixed(1)}</span>
         </div>
       </div>
+
+      {/* Changing the source cost sets the retail price from this method; the retail price can still be typed. */}
+      <PricingBreakdown sourceCost={cost} retailPrice={retailPrice} onApply={onRetailPriceChange} />
     </div>
   );
 };

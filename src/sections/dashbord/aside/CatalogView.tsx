@@ -137,16 +137,21 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     setSelectedIds([]);
   };
 
-  const handleUpdatePrice = (uid: string, newPrice: number) => {
-    updatePrice({ uid, newPrice }, {
+  const handleUpdatePrice = (uid: string, newPrice: number, usdPrice?: number) => {
+    updatePrice({ uid, newPrice, usdPrice }, {
       onSuccess: () => {
         queryClient.setQueriesData<{ products: Product[]; totalItems: number }>(
           { queryKey: ['GET_ALL_PRODUCTS'] },
           (old) => old && {
             ...old,
-            products: old.products.map((p) => (p.uid === uid ? { ...p, fullPrice: newPrice } : p)),
+            products: old.products.map((p) =>
+              p.uid === uid ? { ...p, fullPrice: newPrice, ...(usdPrice !== undefined ? { usdPrice } : {}) } : p
+            ),
           }
         );
+        // The server wins; the summary's markup figures depend on both prices.
+        void queryClient.invalidateQueries({ queryKey: ['GET_ALL_PRODUCTS'] });
+        void queryClient.invalidateQueries({ queryKey: GET_SUMMARY_QUERY_KEY });
         setPriceUpdated({ title: editingProduct?.title, price: newPrice });
         setEditingProduct(null);
       },

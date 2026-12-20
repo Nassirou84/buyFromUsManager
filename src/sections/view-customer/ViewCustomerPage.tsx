@@ -18,6 +18,7 @@ import {
   CustomerHeader,
   CustomerUnavailable,
   DevicesRecoveryCard,
+  GoodwillCreditButton,
   IdentityCard,
   OrdersHistoryCard,
 } from './components';
@@ -77,7 +78,15 @@ const ViewCustomerPage = () => {
     <div className="flex flex-col w-full gap-5">
       <BackButton onClick={backToList} />
 
-      <CustomerHeader customer={customer} />
+      <CustomerHeader
+        customer={customer}
+        actions={
+          // Only customers loaded from the backend (numeric id) can receive credit.
+          /^\d+$/.test(id) ? (
+            <GoodwillCreditButton customerId={id} customerName={customer.name} creditBalance={customerQuery.data?.creditBalance} />
+          ) : null
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
         <IdentityCard customer={customer} />

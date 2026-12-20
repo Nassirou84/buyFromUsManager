@@ -10,6 +10,7 @@ import { Marketplace, ProductCondition } from '../../types';
 import { SECONDARY_BTN_CLASS, SIZE_TYPES, SizeType, TITLE_CHAR_LIMIT } from './constants';
 import { ImagePicker } from './ImagePicker';
 import { PricingCalculator } from './PricingCalculator';
+import { calculateRetailPrice } from '@/utils/flot-pricing';
 import { StepFooter } from './StepFooter';
 import { StockToggle } from './StockToggle';
 import { ProductFormValues, ProductImage, SetField } from './use-product-form';
@@ -57,8 +58,6 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
   const { data: categories } = useGetCategories();
 
   const [subcategories, setSubcategories] = React.useState<{ value: string; label: string }[]>([]);
-  const [margin, setMargin] = React.useState(0);
-  const initialSubCategory = React.useRef(values.subCategory);
 
   const applyRetail = (newRetail: number) => {
     setField('retailPrice', newRetail);
@@ -74,11 +73,22 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
     }
   };
 
+  // A new source cost sets the retail price from the Flot pricing method (utils/flot-pricing). Variants keep
+  // their prices; "Recalculate variant prices" reprices them from their own source price.
   const updateCost = (newCost: number) => {
     setField('usdPrice', newCost);
-    const plus = Math.ceil(newCost * (margin / 100));
-    applyRetail(newCost + Number(plus));
+    const pricing = calculateRetailPrice(newCost);
+    if (pricing) setField('retailPrice', pricing.retail);
   };
+
+  // A new listing is priced as soon as its source cost is known (scraped or typed). When editing
+  // (preserveInitialPricing) the saved price is kept until the admin changes the cost.
+  useEffect(() => {
+    if (preserveInitialPricing) return;
+    const pricing = calculateRetailPrice(values.usdPrice);
+    if (pricing) setField('retailPrice', pricing.retail);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reprice only when the cost changes
+  }, [values.usdPrice, preserveInitialPricing]);
 
   // Picking a subcategory brings its default keywords (removable), keeping the ones the admin added.
   const keywordsOf = (id: number): string[] =>
@@ -100,13 +110,6 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
     }
     setSubcategories(subCategories);
   }, [values.category, categories]);
-
-  useEffect(() => {
-    const allSubcategories = categories?.flatMap((c) => c.subcategories) || [];
-    setMargin(allSubcategories.find((sc) => String(sc.id) === String(values.subCategory))?.markup || 0);
-    if (preserveInitialPricing && values.subCategory === initialSubCategory.current) return;
-    updateCost(values.usdPrice);
-  }, [values.subCategory, categories, margin]);
 
   return (
     <form

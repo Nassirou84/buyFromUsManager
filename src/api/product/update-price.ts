@@ -1,9 +1,20 @@
 import axios from "@/utils/axios";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, type UseMutationResult } from "@tanstack/react-query";
 
-const updatePrice = async (uid: string, newPrice: number) => {
+export interface UpdatePriceVars {
+  uid: string;
+  newPrice: number;
+  usdPrice?: number;
+}
+
+// POST /product/change-price { uid, newPrice, usdPrice? }. usdPrice, when given, also replaces the source cost.
+const updatePrice = async (uid: string, newPrice: number, usdPrice?: number): Promise<unknown> => {
   try {
-    const response = await axios.post(`/product/change-price`, { newPrice: newPrice, uid: uid });
+    const response = await axios.post<unknown>(`/product/change-price`, {
+      newPrice: newPrice,
+      uid: uid,
+      ...(usdPrice !== undefined ? { usdPrice } : {}),
+    });
     return response.data;
   } catch (error) {
     console.error("Failed to update price:", error);
@@ -11,9 +22,10 @@ const updatePrice = async (uid: string, newPrice: number) => {
   }
 };
 
-const useUpdatePrice = () => {
+const useUpdatePrice = (): UseMutationResult<unknown, unknown, UpdatePriceVars> => {
   return useMutation({
-    mutationFn: ({ uid, newPrice }: { uid: string; newPrice: number }) => updatePrice(uid, newPrice)
+    mutationFn: ({ uid, newPrice, usdPrice }: UpdatePriceVars) =>
+      updatePrice(uid, newPrice, usdPrice)
   });
 };
 

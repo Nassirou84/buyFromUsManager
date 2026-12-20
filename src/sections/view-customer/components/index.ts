@@ -5,3 +5,4 @@ export { IdentityCard } from './IdentityCard';
 export { AddressesCard } from './AddressesCard';
 export { OrdersHistoryCard, OrderRow } from './OrdersHistoryCard';
 export { DevicesRecoveryCard } from './DevicesRecoveryCard';
+export { GoodwillCreditButton } from './GoodwillCredit';
