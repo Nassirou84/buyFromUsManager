@@ -63,6 +63,33 @@ describe('ReviewStep supplier link and seller ASIN', () => {
     expect(fd.get('sellerAsin')).toBe('B0TEST');
   });
 
+  it('fills the seller ASIN from an Amazon supplier link', () => {
+    render(<Harness initial={{ title: 'Speaker' }} />);
+    expect(screen.queryByRole('button', { name: 'seller_asin_from_link' })).toBeNull();
+
+    fireEvent.change(link(), { target: { value: 'https://www.amazon.com/Speaker/dp/B0D1XD1ZV3/ref=sr_1_1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'seller_asin_from_link' }));
+
+    expect(latest.sellerAsin).toBe('B0D1XD1ZV3');
+    // Nothing left to fill once the field matches the link.
+    expect(screen.queryByRole('button', { name: 'seller_asin_from_link' })).toBeNull();
+  });
+
+  it('falls back to the scraped Amazon link when the supplier link is another store', () => {
+    render(
+      <Harness
+        initial={{ title: 'Speaker', currentSupplierLink: 'https://www.walmart.com/ip/123', scrappingUrl: 'https://www.amazon.fr/dp/B07XJ8C8F5' }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'seller_asin_from_link' }));
+    expect(latest.sellerAsin).toBe('B07XJ8C8F5');
+
+    fireEvent.change(screen.getByLabelText('seller_asin'), { target: { value: '' } });
+    fireEvent.change(link(), { target: { value: 'https://www.ebay.com/itm/1' } });
+    // The scraped Amazon link still gives an ASIN.
+    expect(screen.getByRole('button', { name: 'seller_asin_from_link' })).toBeTruthy();
+  });
+
   it('only accepts full http(s) links', () => {
     expect(isValidSupplierLink(' https://ebay.com/itm/1 ')).toBe(true);
     expect(isValidSupplierLink('http://x.io')).toBe(true);

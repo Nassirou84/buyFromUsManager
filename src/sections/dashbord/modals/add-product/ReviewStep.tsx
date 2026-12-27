@@ -12,6 +12,7 @@ import type { ImagePolish } from './use-image-polish';
 import { ImagePicker } from './ImagePicker';
 import { PricingCalculator } from './PricingCalculator';
 import { calculateRetailPrice } from '@/utils/flot-pricing';
+import { asinFromAmazonUrl } from '@/utils/amazon-asin';
 import { StepFooter } from './StepFooter';
 import { StockToggle } from './StockToggle';
 import { isValidSupplierLink, ProductFormValues, SetField } from './use-product-form';
@@ -54,6 +55,8 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
     : !isValidSupplierLink(values.currentSupplierLink)
       ? t('current_supplier_link_invalid')
       : undefined;
+  // The ASIN in the supplier link (else the scraped link) when it is an Amazon product page.
+  const linkAsin = asinFromAmazonUrl(values.currentSupplierLink) || asinFromAmazonUrl(values.scrappingUrl);
 
   const { data: categories } = useGetCategories();
 
@@ -254,8 +257,20 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
               id="seller-asin"
               label={t('seller_asin')}
               labelAside={
-                <span className="text-[10.5px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-                  {t('recommended')}
+                <span className="flex items-center gap-2">
+                  {linkAsin && linkAsin !== values.sellerAsin.trim().toUpperCase() && (
+                    <button
+                      type="button"
+                      onClick={() => setField('sellerAsin', linkAsin)}
+                      title={t('seller_asin_from_link_hint', { asin: linkAsin })}
+                      className="text-[11px] font-bold text-[#004ac6] dark:text-blue-300 hover:underline cursor-pointer"
+                    >
+                      {t('seller_asin_from_link')}
+                    </button>
+                  )}
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                    {t('recommended')}
+                  </span>
                 </span>
               }
               type="text"
