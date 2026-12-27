@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import generateProductContent from '@/api/product/generate-product-content';
 import generateProductFromTitle from '@/api/product/generate-product-from-title';
 import { ProductVariant } from '../../types';
+import { asinFromAmazonUrl } from '@/utils/amazon-asin';
 
 // `sourceIndex`: position, in the variants sent to the AI, of the variant this one was kept from.
 type AiVariant = { title?: string; name?: string; price?: number; image?: string; sourceIndex?: number };
@@ -36,9 +37,10 @@ type AiVariant = { title?: string; name?: string; price?: number; image?: string
 // AI/usd price for genuinely new variants.
 /** A variant's retail price from its source price with the Flot pricing method (the price as is when unusable). */
 // Some scrapes carry the seller's product id (Amazon ASIN); it pre-fills the Seller ASIN field.
-const scrapedAsin = (data: object): string => {
+// Otherwise it is read from the scraped link when that is an Amazon product page.
+const scrapedAsin = (data: object, link: string): string => {
   const asin = (data as { asin?: unknown }).asin;
-  return typeof asin === 'string' ? asin.trim() : '';
+  return (typeof asin === 'string' && asin.trim()) || asinFromAmazonUrl(link);
 };
 const variantRetail = (sourcePrice: number): number => calculateRetailPrice(sourcePrice)?.retail ?? sourcePrice;
 
@@ -142,7 +144,7 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
         scrappingUrl: data.scrappingUrl ?? url,
         // A scraped product is bought where it was scraped from.
         currentSupplierLink: data.scrappingUrl ?? url,
-        sellerAsin: scrapedAsin(data),
+        sellerAsin: scrapedAsin(data, data.scrappingUrl ?? url),
         supplierInfo: toMarketplace(data.seller),
         productCondition: toCondition(data.productCondition),
         // The source cost is used as scraped (to the cent): the pricing method never changes it.

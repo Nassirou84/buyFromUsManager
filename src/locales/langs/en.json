@@ -623,6 +623,8 @@
   "current_supplier_link_invalid": "Enter a full link starting with http:// or https://.",
   "seller_asin": "Seller ASIN",
   "seller_asin_hint": "The product's id at the seller, e.g. the Amazon ASIN.",
+  "seller_asin_from_link": "Get from link",
+  "seller_asin_from_link_hint": "Use {{asin}}, read from the Amazon link",
   "recommended": "Recommended",
   "pricing_margins": "Pricing & Markups",
   "source_cost_usd": "Source Cost ($ USD)",

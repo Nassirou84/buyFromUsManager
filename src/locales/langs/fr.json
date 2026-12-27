@@ -625,6 +625,8 @@
   "current_supplier_link_invalid": "Saisissez un lien complet commençant par http:// ou https://.",
   "seller_asin": "ASIN vendeur",
   "seller_asin_hint": "L'identifiant du produit chez le vendeur, par ex. l'ASIN Amazon.",
+  "seller_asin_from_link": "Lire du lien",
+  "seller_asin_from_link_hint": "Utiliser {{asin}}, lu dans le lien Amazon",
   "recommended": "Recommandé",
   "pricing_margins": "Prix & majorations",
   "source_cost_usd": "Coût source (USD $)",
