@@ -8,12 +8,13 @@ import { Input } from '@/components/ui/input';
 import { SelectInput } from '@/components/ui/select-input';
 import { Marketplace, ProductCondition } from '../../types';
 import { SECONDARY_BTN_CLASS, SIZE_TYPES, SizeType, TITLE_CHAR_LIMIT } from './constants';
+import type { ImagePolish } from './use-image-polish';
 import { ImagePicker } from './ImagePicker';
 import { PricingCalculator } from './PricingCalculator';
 import { calculateRetailPrice } from '@/utils/flot-pricing';
 import { StepFooter } from './StepFooter';
 import { StockToggle } from './StockToggle';
-import { ProductFormValues, ProductImage, SetField } from './use-product-form';
+import { isValidSupplierLink, ProductFormValues, SetField } from './use-product-form';
 import { Product } from '@/types/product';
 
 interface ReviewStepProps {
@@ -28,13 +29,8 @@ interface ReviewStepProps {
   // Edit mode: keep the stored retail price until the subcategory is changed
   preserveInitialPricing?: boolean;
   submitLabel?: string;
-  /** Called when the admin uploads product photos, to polish them with the AI. */
-  onImagesUploaded?: (uploaded: ProductImage[]) => void;
-  /** Urls of product photos the AI is still polishing. */
-  polishingImageUrls?: string[];
-  /** Urls of product photos the AI could not edit. */
-  failedImageUrls?: string[];
-  onRetryImage?: (image: ProductImage) => void;
+  /** AI polishing of the product photos (per photo and "Polish all"); no polish buttons without it. */
+  imagePolish?: ImagePolish;
 }
 
 export const ReviewStep: React.FC<ReviewStepProps> = ({
@@ -48,12 +44,16 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
   aiLoading = false,
   preserveInitialPricing = false,
   submitLabel,
-  onImagesUploaded,
-  polishingImageUrls,
-  failedImageUrls,
-  onRetryImage,
+  imagePolish,
 }) => {
   const { t } = useLocales();
+  // The supplier link error shows once the admin leaves the field or tries to continue.
+  const [supplierLinkTouched, setSupplierLinkTouched] = React.useState(false);
+  const supplierLinkError = !values.currentSupplierLink.trim()
+    ? t('current_supplier_link_required')
+    : !isValidSupplierLink(values.currentSupplierLink)
+      ? t('current_supplier_link_invalid')
+      : undefined;
 
   const { data: categories } = useGetCategories();
 
@@ -115,6 +115,10 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        if (supplierLinkError) {
+          setSupplierLinkTouched(true);
+          return;
+        }
         onNext();
       }}
       className="flex flex-col gap-5"
@@ -231,6 +235,38 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             placeholder={t('supplier_placeholder')}
           />
 
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Input
+              containerClassName="sm:col-span-2"
+              id="current-supplier-link"
+              label={t('current_supplier_link_req')}
+              type="text"
+              inputMode="url"
+              aria-required
+              value={values.currentSupplierLink}
+              onChange={(e) => setField('currentSupplierLink', e.target.value)}
+              onBlur={() => setSupplierLinkTouched(true)}
+              placeholder="https://"
+              error={supplierLinkTouched ? supplierLinkError : undefined}
+              helperText={t('current_supplier_link_hint')}
+            />
+            <Input
+              id="seller-asin"
+              label={t('seller_asin')}
+              labelAside={
+                <span className="text-[10.5px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                  {t('recommended')}
+                </span>
+              }
+              type="text"
+              maxLength={64}
+              value={values.sellerAsin}
+              onChange={(e) => setField('sellerAsin', e.target.value)}
+              placeholder="B0XXXXXXXX"
+              helperText={t('seller_asin_hint')}
+            />
+          </div>
+
           <PricingCalculator
             cost={values.usdPrice}
             retailPrice={values.retailPrice}
@@ -265,10 +301,13 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             images={values.images}
             altPrefix={values.title}
             onChange={(v) => setField('images', v)}
-            onUploaded={onImagesUploaded}
-            polishingUrls={polishingImageUrls}
-            failedUrls={failedImageUrls}
-            onRetry={onRetryImage}
+            polishingUrls={imagePolish?.polishingImageUrls}
+            failedUrls={imagePolish?.failedImageUrls}
+            polishedUrls={imagePolish?.polishedUrls}
+            onPolish={imagePolish && ((image) => imagePolish.polishImages([image], values.title))}
+            onPolishAll={imagePolish && ((images) => imagePolish.polishImages(images, values.title))}
+            quickPolish={imagePolish?.quick}
+            onQuickPolishChange={imagePolish?.setQuick}
           />
           <StockToggle
             title={t('seller_choice')}

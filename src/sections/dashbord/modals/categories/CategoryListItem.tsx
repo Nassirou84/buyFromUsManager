@@ -9,6 +9,7 @@ interface CategoryListItemProps {
   category: Category;
   isSelected: boolean;
   onSelect: () => void;
+  onEdit: (e: React.MouseEvent) => void;
   onDelete: (e: React.MouseEvent) => void;
 }
 
@@ -16,6 +17,7 @@ export const CategoryListItem: React.FC<CategoryListItemProps> = ({
   category,
   isSelected,
   onSelect,
+  onEdit,
   onDelete,
 }) => {
   const { t } = useLocales();
@@ -57,6 +59,14 @@ export const CategoryListItem: React.FC<CategoryListItemProps> = ({
     </div>
 
     <div className="flex items-center gap-1 flex-shrink-0">
+      <IconButton
+        icon="material-symbols:edit"
+        iconClassName="text-[16px]"
+        tone="primary"
+        title={t('editCategory')}
+        onClick={onEdit}
+        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 transition-all"
+      />
       <IconButton
         icon="material-symbols:delete"
         iconClassName="text-[16px]"

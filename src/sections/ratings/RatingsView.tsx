@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense } from 'react';
+import { parsePage, useUrlState } from '@/hooks/use-url-state';
 import { Star } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -205,9 +206,14 @@ const RatingCard: React.FC<RatingCardProps> = ({ rating, isUpdating, onSetLive }
 };
 
 // Admin list of customer ratings, newest first (sorted by the backend).
-export const RatingsView: React.FC = () => {
+const RATINGS_URL_DEFAULTS = { page: '1' };
+
+const RatingsList: React.FC = () => {
   const { t } = useLocales();
-  const [page, setPage] = useState(1);
+  // The current page lives in the URL (?page=2) so it survives a reload and can be shared.
+  const [urlState, setUrlState] = useUrlState(RATINGS_URL_DEFAULTS);
+  const page = parsePage(urlState.page);
+  const setPage = (next: number): void => setUrlState({ page: String(next) });
   const queryClient = useQueryClient();
   const { data, isLoading, isError, isFetching, refetch } = useGetRatings(page);
   const { mutate: setLive, isPending: isSettingLive, variables: settingLiveVars } = useSetRatingLive();
@@ -305,3 +311,10 @@ export const RatingsView: React.FC = () => {
     </div>
   );
 };
+
+// The list reads its page from the URL (useSearchParams), which Next wants inside Suspense.
+export const RatingsView: React.FC = () => (
+  <Suspense fallback={null}>
+    <RatingsList />
+  </Suspense>
+);

@@ -57,7 +57,7 @@ describe('ReviewStep pricing (Flot pricing method)', () => {
     expect(latest.retailPrice).toBe(126);
 
     fireEvent.change(cost(), { target: { value: '19' } });
-    expect(latest.retailPrice).toBe(42);
+    expect(latest.retailPrice).toBe(50);
   });
 
   it('a retail price typed by hand is kept', () => {
@@ -87,6 +87,6 @@ describe('VariantsSection recalculation', () => {
     fireEvent.click(screen.getByRole('button', { name: /recalculate_variant_prices/ }));
     // A variant without a price of its own falls back to the product's source cost ($75 → $126).
     const repriced = onChange.mock.calls[0][0] as { price: number }[];
-    expect(repriced.map((v) => v.price)).toEqual([42, 487, 126]);
+    expect(repriced.map((v) => v.price)).toEqual([50, 487, 126]);
   });
 });

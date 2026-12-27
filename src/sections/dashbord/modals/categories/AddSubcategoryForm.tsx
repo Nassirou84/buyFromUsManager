@@ -7,7 +7,6 @@ import { KeywordsInput } from '@/sections/dashbord/components/common/KeywordsInp
 
 export interface NewSubcategoryValues {
   name: string;
-  markup: number;
   description: string;
   /** Default keywords (tags) of the products added to this subcategory. */
   keywords: string[];
@@ -33,7 +32,6 @@ export const FormField: React.FC<{ label: string; children: React.ReactNode; cla
 export const AddSubcategoryForm: React.FC<AddSubcategoryFormProps> = ({ parentName, onSubmit, onCancel }) => {
   const { t } = useLocales();
   const [name, setName] = useState('');
-  const [markup, setMarkup] = useState(42);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [description, setDescription] = useState('');
   const [keywords, setKeywords] = useState<string[]>([]);
@@ -44,13 +42,11 @@ export const AddSubcategoryForm: React.FC<AddSubcategoryFormProps> = ({ parentNa
     setIsSubmitting(true);
     onSubmit({
       name: name.trim(),
-      markup: Number(markup) || 42,
       description: description.trim(),
       keywords,
     });
     setIsSubmitting(false);
     setName('');
-    setMarkup(42);
     setDescription('');
     setKeywords([]);
     setIsSubmitting(false);
@@ -75,32 +71,17 @@ export const AddSubcategoryForm: React.FC<AddSubcategoryFormProps> = ({ parentNa
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <FormField label={t('subcategoryTitle')}>
-          <Input
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t('subcategoryNamePlaceholder')}
-            className={`h-9 px-3 text-[12.5px]`}
-          />
-        </FormField>
+      <FormField label={t('subcategoryTitle')}>
+        <Input
+          type="text"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t('subcategoryNamePlaceholder')}
+          className={`h-9 px-3 text-[12.5px]`}
+        />
+      </FormField>
 
-        <FormField label={t('markupPercentage')}>
-          <div className="flex items-center gap-2">
-            <Input
-              type="number"
-              min="20"
-              max="85"
-              value={markup}
-              onChange={(e) => setMarkup(Number(e.target.value))}
-              className={`h-9 px-3 w-20 font-mono text-[12.5px] font-bold`}
-            />
-            <span className="text-[12px] text-[#565e74] dark:text-slate-400 font-medium">{t('targetMarkup')}</span>
-          </div>
-        </FormField>
-      </div>
       <FormField label={t('description')}>
         <textarea
           value={description}

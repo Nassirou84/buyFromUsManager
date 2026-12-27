@@ -1,5 +1,5 @@
 import useLocales from '@/locales/use-locales';
-import React, { useState } from 'react';
+import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -18,6 +18,9 @@ interface StoreCustomersViewProps {
   isLoading?: boolean;
   isError?: boolean;
   onPageChange: (page: number) => void;
+  // The search text and status are owned by the page (kept in the URL).
+  searchValue: string;
+  statusValue: 'all' | 'new';
   onSearchChange: (keyword: string) => void;
   onStatusChange: (status: 'all' | 'new') => void;
 }
@@ -30,14 +33,14 @@ export const StoreCustomersView: React.FC<StoreCustomersViewProps> = ({
   isLoading,
   isError,
   onPageChange,
+  searchValue,
+  statusValue,
   onSearchChange,
   onStatusChange,
 }) => {
   const { t } = useLocales();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'new'>('all');
 
   // Open the detail page. The backend has no single-customer endpoint, so seed the clicked
   // customer into the cache for the detail page to read.
@@ -140,21 +143,14 @@ export const StoreCustomersView: React.FC<StoreCustomersViewProps> = ({
               className="w-full h-11 pl-11 pr-4 bg-[#eff4ff] dark:bg-slate-800 rounded-lg text-[13px] text-[#0b1c30] dark:text-white placeholder:text-[#737686] focus:outline-none border border-transparent focus:border-[#2563eb]/40 transition-colors"
               placeholder={t('customers_search_placeholder')}
               type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                onSearchChange(e.target.value);
-              }}
+              value={searchValue}
+              onChange={(e) => onSearchChange(e.target.value)}
             />
           </div>
 
           <select
-            value={statusFilter}
-            onChange={(e) => {
-              const next = e.target.value as 'all' | 'new';
-              setStatusFilter(next);
-              onStatusChange(next);
-            }}
+            value={statusValue}
+            onChange={(e) => onStatusChange(e.target.value as 'all' | 'new')}
             className="h-11 px-3 bg-[#eff4ff] dark:bg-slate-800 text-[#0b1c30] dark:text-white text-[13px] rounded-lg cursor-pointer border border-transparent focus:border-[#2563eb]/40 focus:outline-none sm:w-48"
           >
             <option value="all">{t('customers_pill_all')}</option>
@@ -174,9 +170,7 @@ export const StoreCustomersView: React.FC<StoreCustomersViewProps> = ({
           </div>
           <button
             onClick={() => {
-              setSearchQuery('');
               onSearchChange('');
-              setStatusFilter('all');
               onStatusChange('all');
               toast.info(t('customers_toast_refresh'));
             }}

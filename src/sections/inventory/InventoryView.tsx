@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import useLocales from '@/locales/use-locales';
+import { parseOption, parsePage, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 import { Icon } from '@/components/lucide-icon';
 import {
   INVENTORY_PAGE_SIZE,
@@ -29,6 +30,9 @@ const SOURCE_TABS: { value: InventorySourceType | 'all'; labelKey: string }[] = 
 ];
 
 type AvailabilityFilter = 'all' | 'available' | 'unavailable';
+const AVAILABILITY_FILTERS: readonly AvailabilityFilter[] = ['all', 'available', 'unavailable'];
+const SOURCE_VALUES = SOURCE_TABS.map((tab) => tab.value);
+const INVENTORY_URL_DEFAULTS = { page: '1', q: '', source: 'all', availability: 'all' };
 
 const HEAD = 'px-4 py-3 text-left text-[11px] uppercase tracking-wider font-bold text-[#565e74] dark:text-slate-400 whitespace-nowrap';
 const CELL = 'px-4 py-3 align-top';
@@ -55,24 +59,20 @@ const Badge: React.FC<{ tone: 'good' | 'bad' | 'neutral'; children: React.ReactN
 );
 
 // Every inventory entry with its source (stock added by an admin, a customer return, a sale), newest first.
-export const InventoryView: React.FC = () => {
+const InventoryList: React.FC = () => {
   const { t } = useLocales();
   const queryClient = useQueryClient();
-  const [page, setPage] = useState(1);
-  const [sourceTab, setSourceTab] = useState<InventorySourceType | 'all'>('all');
-  const [availability, setAvailability] = useState<AvailabilityFilter>('all');
-  const [search, setSearch] = useState('');
-  const [keyword, setKeyword] = useState('');
+  // Page, search and filters live in the URL (?source=…&availability=…&q=…&page=2) so a view can be reloaded or shared.
+  const [urlState, setUrlState] = useUrlState(INVENTORY_URL_DEFAULTS);
+  const page = parsePage(urlState.page);
+  const sourceTab = parseOption<InventorySourceType | 'all'>(urlState.source, SOURCE_VALUES, 'all');
+  const availability = parseOption(urlState.availability, AVAILABILITY_FILTERS, 'all');
+  const keyword = urlState.q;
+  // A new search starts from page 1.
+  const [search, setSearch] = useUrlSearch(urlState.q, (q) => setUrlState({ q, page: '1' }), SEARCH_DELAY_MS);
+  const setPage = (next: number): void => setUrlState({ page: String(next) });
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryEntry | null>(null);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setKeyword(search.trim());
-      setPage(1);
-    }, SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [search]);
 
   const filters = useMemo<InventoryFilters>(
     () => ({
@@ -139,8 +139,7 @@ export const InventoryView: React.FC = () => {
               key={tab.value}
               type="button"
               onClick={() => {
-                setSourceTab(tab.value);
-                setPage(1);
+                setUrlState({ source: tab.value, page: '1' });
               }}
               className={`px-3 py-1.5 rounded-md text-[12.5px] font-semibold transition-colors ${
                 sourceTab === tab.value
@@ -155,8 +154,7 @@ export const InventoryView: React.FC = () => {
         <select
           value={availability}
           onChange={(e) => {
-            setAvailability(e.target.value as AvailabilityFilter);
-            setPage(1);
+            setUrlState({ availability: e.target.value, page: '1' });
           }}
           aria-label={t('inventory_filter_availability')}
           className="h-10 px-3 rounded-lg border border-[#e5eeff] dark:border-slate-800 bg-white dark:bg-[#131b2e] text-[12.5px] text-[#0b1c30] dark:text-white"
@@ -321,3 +319,10 @@ export const InventoryView: React.FC = () => {
     </div>
   );
 };
+
+// The list reads its filters from the URL (useSearchParams), which Next wants inside Suspense.
+export const InventoryView: React.FC = () => (
+  <Suspense fallback={null}>
+    <InventoryList />
+  </Suspense>
+);

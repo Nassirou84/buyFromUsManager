@@ -25,7 +25,7 @@ vi.mock('@/api/returns/get-product-returns-summary', () => ({
 }));
 
 const summary: ProductReturnsSummary = {
-  open: { count: 3, createdToday: 2, awaitingPickup: 1 },
+  open: { count: 3, createdToday: 2, awaitingPickup: 1, pickupsRefused: 0 },
   inspection: {
     count: 1,
     itemsPendingDecision: 1,
@@ -61,6 +61,14 @@ describe('ReturnsMetrics', () => {
     expect(screen.getByText('rma_rate_delta:-0.3')).toHaveClass('text-emerald-600');
     expect(screen.getByText('rma_reason_defective (60%)')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('puts refused pickups in front when there are any', () => {
+    query.data = { ...summary, open: { ...summary.open, pickupsRefused: 2 } };
+    render(<ReturnsMetrics />);
+
+    expect(screen.getByText('rma_pickups_refused:2')).toBeInTheDocument();
+    expect(screen.queryByText(/rma_today_delta/)).not.toBeInTheDocument();
   });
 
   it('shows dashes when there is nothing to measure', () => {

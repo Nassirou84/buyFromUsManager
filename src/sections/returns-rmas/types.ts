@@ -108,6 +108,34 @@ export interface RmaRefund {
   updatedAtStr: string;
 }
 
+// The driver's answers about one returned item at a pickup.
+export interface RmaCollectionCheck {
+  /** Title of the returned line the answers are about ('' when it can't be matched). */
+  title: string;
+  quantityVerified: boolean;
+  /** Null when there's no serial number to check. */
+  serialVerified: boolean | null;
+  reasonVerified: boolean;
+  packaging: 'intact' | 'damaged' | 'missing' | null;
+  condition: 'as_expected' | 'damaged' | null;
+}
+
+// Outcome of a pickup run, from the driver's side.
+export type RmaCollectionOutcome = 'scheduled' | 'in_progress' | 'collected' | 'refused';
+
+// One pickup run and its driver report, oldest first on the return.
+export interface RmaCollectionReport {
+  driverName: string;
+  outcome: RmaCollectionOutcome;
+  scheduledForStr: string;
+  completedAtStr: string;
+  deniedReason: string;
+  signedName: string;
+  /** 'self' | 'someone_else' | '' */
+  collectedBy: string;
+  checks: RmaCollectionCheck[];
+}
+
 export interface RmaItem {
   id: string;
   orderRef: string;
@@ -153,4 +181,14 @@ export interface RmaItem {
   completedByName: string;
   /** Gateway refund attempts, newest first (empty for store credit or before completion). */
   refunds: RmaRefund[];
+  /** A driver refused a pickup of this return. */
+  isDeniedCollection: boolean;
+  /** Pickup runs with their driver reports, oldest first (empty until one is assigned). */
+  collectionReports: RmaCollectionReport[];
+  /** ISO date from which a refused return can be closed without a refund (null when not applicable). */
+  refusedCloseAvailableAt: string | null;
+  /** Collected at the facility instead of by a driver (null otherwise). */
+  facilityCollection: { collectedAtStr: string; collectedByName: string } | null;
+  /** Admin who opened the return for the customer ('' when the customer opened it on the storefront). */
+  createdByAdminName: string;
 }

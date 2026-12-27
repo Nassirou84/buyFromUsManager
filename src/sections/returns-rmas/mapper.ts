@@ -1,4 +1,5 @@
 import type {
+  ApiCollectionReport,
   ApiProductReturn,
   ApiProductReturnItem,
   ApiRefund,
@@ -11,6 +12,7 @@ import {
   type ItemCondition,
   type PackagingCheck,
   type ReturnItemDecision,
+  type RmaCollectionReport,
   type RmaItem,
   type RmaLine,
   type RmaOrder,
@@ -152,6 +154,32 @@ const toRefunds = (refunds: ApiRefund[] | undefined): RmaRefund[] =>
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .map(toRefund);
 
+// One pickup run and what its driver reported. Each item check is matched to its line
+// by the return item id so the report can name the product.
+const toCollectionReport = (report: ApiCollectionReport, lines: RmaLine[]): RmaCollectionReport => ({
+  driverName: report.driverName ?? '',
+  outcome: report.isDenied
+    ? 'refused'
+    : report.isCompleted
+      ? 'collected'
+      : report.isStarted
+        ? 'in_progress'
+        : 'scheduled',
+  scheduledForStr: formatDate(report.scheduledFor),
+  completedAtStr: formatCreatedAt(report.completedAt ?? ''),
+  deniedReason: report.deniedReason?.trim() ?? '',
+  signedName: report.signedName?.trim() ?? '',
+  collectedBy: report.collectedBy ?? '',
+  checks: (report.checks ?? []).map((check) => ({
+    title: lines.find((l) => l.itemId === check.returnItemId)?.title ?? '',
+    quantityVerified: check.quantityVerified,
+    serialVerified: check.serialVerified,
+    reasonVerified: check.reasonVerified,
+    packaging: check.packaging,
+    condition: check.condition,
+  })),
+});
+
 // Map one GET /product_returns row (product_return:read) to the view model.
 // Each return line embeds its product and selected variant, and the return now
 // carries the full order (customer, address, totals, dates).
@@ -209,5 +237,15 @@ export const mapApiProductReturn = (api: ApiProductReturn): RmaItem => {
     completedAtStr: formatCreatedAt(api.completedAt ?? ''),
     completedByName: [api.completedBy?.firstName, api.completedBy?.lastName].filter(Boolean).join(' '),
     refunds: toRefunds(api.refunds),
+    isDeniedCollection: api.isDeniedCollection === true,
+    collectionReports: (api.collectionReports ?? []).map((r) => toCollectionReport(r, lines)),
+    refusedCloseAvailableAt: api.refusedCloseAvailableAt ?? null,
+    createdByAdminName: api.createdByAdminName?.trim() ?? '',
+    facilityCollection: api.facilityCollection
+      ? {
+          collectedAtStr: formatCreatedAt(api.facilityCollection.collectedAt),
+          collectedByName: api.facilityCollection.collectedByName ?? '',
+        }
+      : null,
   };
 };

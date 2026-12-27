@@ -25,11 +25,17 @@ interface Product {
   createdAt?: string;
   updatedAt?: string;
   scrappingUrl?: string;
+  currentSupplierLink?: string | null;
+  sellerAsin?: string | null;
   seller?: string;
   brand?: string;
   photos?: photo[];
   description?: string;
   usdPrice?: number;
+  /** USD source cost per variant id; only the admin endpoints return it. */
+  variantSourcePrices?: Record<string, number> | null;
+  /** The source's own id (an ASIN) per variant id; admin endpoints only. */
+  variantSourceIds?: Record<string, string> | null;
   isAvailable?: boolean;
   goodForAdd?: boolean;
   status?: string;

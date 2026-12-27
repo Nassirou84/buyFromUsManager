@@ -5,6 +5,7 @@ import { FeaturesSection } from './FeaturesSection';
 import { StepFooter } from './StepFooter';
 import { VariantsSection } from './VariantsSection';
 import { ProductFormValues, SetField } from './use-product-form';
+import type { ImagePolish } from './use-image-polish';
 
 interface ExtrasStepProps {
   values: ProductFormValues;
@@ -14,13 +15,8 @@ interface ExtrasStepProps {
   onCancel: () => void;
   submitLabel?: string;
   isSaving?: boolean;
-  /** Variants whose scraped image is still being polished by the AI. */
-  polishingVariantIds?: string[];
-  /** Variants whose image the AI could not edit. */
-  failedVariantIds?: string[];
-  onRetryVariantImage?: (id: string) => void;
-  /** Called when the admin uploads a variant image, to polish it with the AI. */
-  onVariantImageUploaded?: (id: string, file: File) => void;
+  /** AI polishing of the variant images (per image and "Polish all"); no polish buttons without it. */
+  imagePolish?: ImagePolish;
 }
 
 export const ExtrasStep: React.FC<ExtrasStepProps> = ({
@@ -31,10 +27,7 @@ export const ExtrasStep: React.FC<ExtrasStepProps> = ({
   onCancel,
   submitLabel,
   isSaving,
-  polishingVariantIds,
-  failedVariantIds,
-  onRetryVariantImage,
-  onVariantImageUploaded,
+  imagePolish,
 }) => {
   const { t } = useLocales();
 
@@ -60,10 +53,13 @@ export const ExtrasStep: React.FC<ExtrasStepProps> = ({
           defaultPrice={values.retailPrice}
           sourceCost={values.usdPrice}
           onChange={(v) => setField('variants', v)}
-          polishingIds={polishingVariantIds}
-          failedIds={failedVariantIds}
-          onRetryImage={onRetryVariantImage}
-          onImageUploaded={onVariantImageUploaded}
+          polishingIds={imagePolish?.polishingVariantIds}
+          failedIds={imagePolish?.failedVariantIds}
+          polishedUrls={imagePolish?.polishedUrls}
+          onPolishImage={imagePolish && ((variant) => imagePolish.polishVariants([variant], values.title))}
+          onPolishAll={imagePolish && ((variants) => imagePolish.polishVariants(variants, values.title))}
+          quickPolish={imagePolish?.quick}
+          onQuickPolishChange={imagePolish?.setQuick}
         />
       </div>
 

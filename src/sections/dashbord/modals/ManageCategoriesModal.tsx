@@ -12,6 +12,7 @@ import type { NewSubcategoryValues } from './categories/AddSubcategoryForm';
 import { toast } from 'sonner';
 import { usePostSubcategory } from '@/api/categories/post-subcategory';
 import { useUpdateSubcategory } from '@/api/categories/update-subcategory';
+import { useUpdateCategory } from '@/api/categories/update-category';
 
 interface ManageCategoriesModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
   const { mutateAsync: postSubcategory } = usePostSubcategory();
   const { mutateAsync: updateSubcategory } = useUpdateSubcategory();
   const { mutateAsync: postCategory } = usePostCategory();
+  const { mutate: updateCategory, isPending: isUpdatingCategory } = useUpdateCategory();
 
   const [categories, setCategories] = useState<Category[]>(categoriesData ?? []);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | ''>(categories[0]?.id || '');
@@ -37,6 +39,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
   const [isAddingCategory, setIsAddingCategory] = useState(false);
   const [isAddingSubcategory, setIsAddingSubcategory] = useState(false);
   const [editingSubId, setEditingSubId] = useState<number | null>(null);
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
 
   // categoriesData loads asynchronously, so sync local state once it arrives.
   useEffect(() => {
@@ -85,6 +88,22 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
     });
   };
 
+  // Saves the edited title, description and icon. On error the form stays open so the admin can retry.
+  const handleSaveEditCategory = (categoryId: number, { name, icon, description }: NewCategoryValues): void => {
+    updateCategory(
+      { categoryId, data: { title: name, icon, description } },
+      {
+        onSuccess: () => {
+          toast.success(t('categoryUpdated'));
+          setEditingCategoryId(null);
+        },
+        onError: () => {
+          toast.error(t('categoryUpdateFailed'));
+        },
+      },
+    );
+  };
+
   const handleDeleteCategory = (catId: number, e: React.MouseEvent) => {
     e.stopPropagation();
     if (categories.length <= 1) {
@@ -98,7 +117,7 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
     }
   };
 
-  const handleAddSubcategory = ({ name, description, markup, keywords }: NewSubcategoryValues): void => {
+  const handleAddSubcategory = ({ name, description, keywords }: NewSubcategoryValues): void => {
     if (!selectedCategory) {
       toast.error(t('noCategorySelected'));
       return;
@@ -110,7 +129,6 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
       title: name,
       description,
       category: actualCategory['@id'],
-      markup,
       keywords,
     };
     postSubcategory(newSub).then(() => {
@@ -127,8 +145,8 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
   };
 
   const handleSaveEditSubcategory = (id: number, updatedSub: Partial<SubCategory>) => {
-    const { title, description, markup, keywords } = updatedSub;
-    updateSubcategory({ subcategoryId: id, data: { title, description, markup, keywords } })
+    const { title, description, keywords } = updatedSub;
+    updateSubcategory({ subcategoryId: id, data: { title, description, keywords } })
       .then(() => {
         toast.success(t('subcategoryUpdated'));
         setEditingSubId(null);
@@ -161,6 +179,11 @@ export const ManageCategoriesModal: React.FC<ManageCategoriesModalProps> = ({
           onToggleAdding={setIsAddingCategory}
           onSelect={setSelectedCategoryId}
           onAdd={handleAddCategory}
+          editingId={editingCategoryId}
+          isSavingEdit={isUpdatingCategory}
+          onStartEdit={setEditingCategoryId}
+          onSaveEdit={handleSaveEditCategory}
+          onCancelEdit={() => setEditingCategoryId(null)}
           onDelete={handleDeleteCategory}
         />
 

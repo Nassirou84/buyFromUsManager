@@ -4,8 +4,11 @@ import { calculateRetailPrice } from './flot-pricing';
 describe('calculateRetailPrice', () => {
   // The examples of the pricing method.
   it.each([
-    // P, LLC fee (min $11), duties, margin, exact retail, rounded retail
-    [19, 11, 2.38, 2.85, 41.57, 42],
+    // P, LLC fee (min $11), duties, margin (min $10), exact retail, rounded retail
+    // $19: 15% is $2.85, raised to the $10 minimum.
+    [19, 11, 2.38, 10, 50, 50],
+    // $66.67: 15% is exactly $10.
+    [66.67, 11, 8.33, 10, 113.29, 113],
     [75, 11, 9.38, 11.25, 125.82, 126],
     [300, 30, 37.5, 45, 486.75, 487],
     // LLC fee capped at $50, margin capped at $100.

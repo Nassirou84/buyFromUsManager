@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { useDebounce } from 'use-debounce';
+import { parseOption, parsePage, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 import {
+  PRODUCT_RETURN_STATUSES,
   PRODUCT_RETURNS_PAGE_SIZE,
   type ProductReturnStatus,
   useGetProductReturns,
 } from '@/api/returns/get-product-returns';
 import { RETURN_DETAIL_SEED_KEY } from '@/api/returns/get-product-return';
+import { useGetProductReturnsSummary } from '@/api/returns/get-product-returns-summary';
 import { mapApiProductReturn } from './mapper';
 import {
   type RefundFilter,
@@ -21,21 +23,26 @@ import {
   type StatusTab,
 } from './components';
 
-export const ReturnsView: React.FC = () => {
+const STATUS_TABS: readonly StatusTab[] = ['All', ...PRODUCT_RETURN_STATUSES];
+const REFUND_FILTERS: readonly RefundFilter[] = ['all', 'refund', 'credit'];
+const RETURNS_URL_DEFAULTS = { page: '1', q: '', status: 'All', refund: 'all' };
+
+const ReturnsList: React.FC = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<StatusTab>('All');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [refundFilter, setRefundFilter] = useState<RefundFilter>('all');
-  const [page, setPage] = useState(1);
-
-  const [debouncedSearch] = useDebounce(searchQuery, 400);
-
-  // Any change to the filters narrows the result set, so the list goes back to the
-  // first page whenever the search text, status tab or refund type changes.
-  useEffect(() => {
-    setPage(1);
-  }, [debouncedSearch, activeTab, refundFilter]);
+  // Page, search and filters live in the URL (?status=…&refund=…&q=…&page=2) so a view can be reloaded or shared.
+  // Any change to the filters narrows the result set, so the list goes back to the first page.
+  const [urlState, setUrlState] = useUrlState(RETURNS_URL_DEFAULTS);
+  const activeTab = parseOption(urlState.status, STATUS_TABS, 'All');
+  const refundFilter = parseOption(urlState.refund, REFUND_FILTERS, 'all');
+  const page = parsePage(urlState.page);
+  const debouncedSearch = urlState.q;
+  const [searchQuery, setSearchQuery] = useUrlSearch(urlState.q, (q) => setUrlState({ q, page: '1' }));
+  // Shared with ReturnsMetrics (same query key), so this costs no extra request.
+  const { data: returnsSummary } = useGetProductReturnsSummary();
+  const setActiveTab = (status: StatusTab): void => setUrlState({ status, page: '1' });
+  const setRefundFilter = (refund: RefundFilter): void => setUrlState({ refund, page: '1' });
+  const setPage = (next: number): void => setUrlState({ page: String(next) });
 
   // Server-side filters map straight onto the backend collection filters:
   // `status` (exact), `refundtype` (exact) and `keyword` (partial on uid / order uid).
@@ -71,6 +78,7 @@ export const ReturnsView: React.FC = () => {
         onSearchChange={setSearchQuery}
         refundFilter={refundFilter}
         onRefundFilterChange={setRefundFilter}
+        statusCounts={returnsSummary?.statusCounts}
       />
       <ReturnsQueue
         rmas={rmas}
@@ -93,3 +101,10 @@ export const ReturnsView: React.FC = () => {
     </div>
   );
 };
+
+// The list reads its filters from the URL (useSearchParams), which Next wants inside Suspense.
+export const ReturnsView: React.FC = () => (
+  <Suspense fallback={null}>
+    <ReturnsList />
+  </Suspense>
+);

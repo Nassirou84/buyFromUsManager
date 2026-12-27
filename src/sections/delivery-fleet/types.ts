@@ -54,6 +54,9 @@ export interface CollectionReturn {
   itemsCount: number;
   refundType: 'refund' | 'credit';
   createdAtStr: string;
+  /** A driver refused an earlier pickup; the reason they gave ('' when none). */
+  pickupRefused: boolean;
+  refusalReason: string;
 }
 
 export interface RouteStop {

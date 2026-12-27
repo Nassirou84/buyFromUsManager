@@ -6,3 +6,5 @@ export { AddressesCard } from './AddressesCard';
 export { OrdersHistoryCard, OrderRow } from './OrdersHistoryCard';
 export { DevicesRecoveryCard } from './DevicesRecoveryCard';
 export { GoodwillCreditButton } from './GoodwillCredit';
+export { CustomerTabs, CustomerTabsSection, customerPanelId, customerTabId } from './CustomerTabs';
+export type { CustomerTab } from './CustomerTabs';

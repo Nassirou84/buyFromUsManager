@@ -1,7 +1,7 @@
 import useLocales from '@/locales/use-locales';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useDebounce } from 'use-debounce';
+import { parseOption, parsePage, useUrlSearch, useUrlState } from '@/hooks/use-url-state';
 import { DropshipProduct, ScraperChannelStats, MarkupRule } from '../types';
 import { CatalogHeader } from './CatalogHeader';
 import { CatalogSummary } from './CatalogSummary';
@@ -18,15 +18,18 @@ import { EditProductModal } from '../modals/edit-product';
 import { ManageRelationsModal, type AddedProduct } from '../modals/related-products';
 import { EditPriceModal } from '../modals/EditPriceModal';
 import { PriceUpdatedModal } from '../modals/PriceUpdatedModal';
-import { ApplyMarginModal } from '../modals/ApplyMarginModal';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useGetProductSummary, GET_SUMMARY_QUERY_KEY } from '@/api/product/get-summary';
 import useGetAllProducts, { GetAllProductsFilters } from '@/api/product/get-all-products';
-import useUpdatePrice, { updatePrice as updatePriceRequest } from '@/api/product/update-price';
+import useUpdatePrice, { type VariantPriceUpdate } from '@/api/product/update-price';
 import { useBulkRelistToStore } from '@/api/product/bulk-relist-to-store';
 import { useBulkDelistFromStore } from '@/api/product/bulk-delist-from-store';
 import { Product } from '@/types/product';
+
+const FILTER_TABS: readonly FilterTab[] = ['all', 'amazon', 'ebay', 'alerts', 'delisted'];
+const VIEW_MODES: readonly ViewMode[] = ['table', 'grid'];
+const CATALOG_URL_DEFAULTS = { page: '1', q: '', tab: 'all', channel: 'all', category: 'all', view: 'table' };
 
 interface CatalogViewProps {
   channels: ScraperChannelStats[];
@@ -52,12 +55,19 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const { mutate: delistFromStore } = useBulkDelistFromStore();
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<FilterTab>('all');
-  const [viewMode, setViewMode] = useState<ViewMode>('table');
-  const [localSearch, setLocalSearch] = useState('');
-  const [selectedMarketplace, setSelectedMarketplace] = useState('all');
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [currentPage, setCurrentPage] = useState(1);
+  // Page, search, tab, filters and view live in the URL (?page=2&q=…&tab=…), so a view can be reloaded or shared.
+  const [urlState, setUrlState] = useUrlState(CATALOG_URL_DEFAULTS);
+  const activeTab = parseOption<FilterTab>(urlState.tab, FILTER_TABS, 'all');
+  const viewMode = parseOption<ViewMode>(urlState.view, VIEW_MODES, 'table');
+  const selectedMarketplace = urlState.channel;
+  const selectedCategory = urlState.category;
+  const currentPage = parsePage(urlState.page);
+  const debouncedSearch = urlState.q;
+  const setActiveTab = (tab: FilterTab): void => setUrlState({ tab, page: '1' });
+  const setViewMode = (view: ViewMode): void => setUrlState({ view });
+  const setCurrentPage = (page: number): void => setUrlState({ page: String(page) });
+  // A new search starts from page 1.
+  const [localSearch, setLocalSearch] = useUrlSearch(urlState.q, (q) => setUrlState({ q, page: '1' }), 500);
 
   // Modals state
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
@@ -67,16 +77,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productToEdit, setProductToEdit] = useState<Product | null>(null);
   const [productForRelations, setProductForRelations] = useState<AddedProduct | null>(null);
-  const [isMarginModalOpen, setIsMarginModalOpen] = useState(false);
-  const [isApplyingMargin, setIsApplyingMargin] = useState(false);
   const [priceUpdated, setPriceUpdated] = useState<{ title?: string; price: number } | null>(null);
-
-  // Only hit the API once the user pauses typing; a new search starts from page 1
-  const [debouncedSearch] = useDebounce(localSearch, 500);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [debouncedSearch]);
 
   const tabFilters = useMemo<GetAllProductsFilters>(() => {
     switch (activeTab) {
@@ -137,8 +138,8 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     setSelectedIds([]);
   };
 
-  const handleUpdatePrice = (uid: string, newPrice: number, usdPrice?: number) => {
-    updatePrice({ uid, newPrice, usdPrice }, {
+  const handleUpdatePrice = (uid: string, newPrice: number, usdPrice?: number, variants?: VariantPriceUpdate[]) => {
+    updatePrice({ uid, newPrice, usdPrice, variants }, {
       onSuccess: () => {
         queryClient.setQueriesData<{ products: Product[]; totalItems: number }>(
           { queryKey: ['GET_ALL_PRODUCTS'] },
@@ -162,47 +163,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   };
 
   // Bulk actions
-  const handleForceRescrape = () => {
-    console.log('force rescrape', selectedIds);
-  };
-
-  const handleApplyMargin = async (marginPercent: number) => {
-    const targets = (allProducts?.products ?? []).filter(
-      (p) => p.uid && selectedIds.includes(p.uid) && p.usdPrice
-    );
-    if (targets.length === 0) return;
-
-    setIsApplyingMargin(true);
-    const results = await Promise.allSettled(
-      targets.map((p) => {
-        const newPrice = Math.round((p.usdPrice! * (1 + marginPercent / 100)) * 100) / 100;
-        return updatePriceRequest(p.uid!, newPrice).then(() => ({ uid: p.uid!, newPrice }));
-      })
-    );
-    setIsApplyingMargin(false);
-
-    const updated = new Map<string, number>();
-    results.forEach((r) => {
-      if (r.status === 'fulfilled') updated.set(r.value.uid, r.value.newPrice);
-    });
-
-    if (updated.size > 0) {
-      queryClient.setQueriesData<{ products: Product[]; totalItems: number }>(
-        { queryKey: ['GET_ALL_PRODUCTS'] },
-        (old) => old && {
-          ...old,
-          products: old.products.map((p) =>
-            p.uid && updated.has(p.uid) ? { ...p, fullPrice: updated.get(p.uid) } : p
-          ),
-        }
-      );
-      toast.success(t('margin_applied', { count: updated.size }));
-    }
-    if (updated.size < targets.length) toast.error(t('margin_apply_failed'));
-
-    setIsMarginModalOpen(false);
-  };
-
   const handleDelist = () => {
     const uids = selectedIds;
     if (uids.length === 0) return;
@@ -302,24 +262,15 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       {/* 3. Filter Ribbon and Secondary Search */}
       <CatalogFilterBar
         activeTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          setCurrentPage(1);
-        }}
+        onTabChange={setActiveTab}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         searchQuery={localSearch}
         onSearchChange={setLocalSearch}
         selectedMarketplace={selectedMarketplace}
-        onMarketplaceChange={(m) => {
-          setSelectedMarketplace(m);
-          setCurrentPage(1);
-        }}
+        onMarketplaceChange={(channel) => setUrlState({ channel, page: '1' })}
         selectedCategory={selectedCategory}
-        onCategoryChange={(c) => {
-          setSelectedCategory(c);
-          setCurrentPage(1);
-        }}
+        onCategoryChange={(category) => setUrlState({ category, page: '1' })}
         counts={counts}
       />
 
@@ -327,8 +278,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
       <BulkActionsBar
         selectedCount={selectedIds.length}
         onClearSelection={handleClearSelection}
-        onForceRescrape={handleForceRescrape}
-        onApplyMargin={() => setIsMarginModalOpen(true)}
         onDelist={handleDelist}
         onRelist={handleRelist}
         onEditProduct={handleEditProduct}
@@ -368,12 +317,12 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
       {/* 6. Bottom Cards: Scraper Throughput & Pricing Markup Logic */}
 
-      <div className="">
+      {/* <div className="">
         <ScraperThroughputCards
           channels={channels}
           onManageProxies={() => setIsProxiesModalOpen(true)}
         />
-      </div>
+      </div> */}
 
       {/* Modals */}
       {/* <SyncScrapersModal
@@ -404,14 +353,6 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         isOpen={!!editingProduct}
         onClose={() => setEditingProduct(null)}
         onSave={handleUpdatePrice}
-      />
-
-      <ApplyMarginModal
-        isOpen={isMarginModalOpen}
-        selectedCount={selectedIds.length}
-        isLoading={isApplyingMargin}
-        onClose={() => setIsMarginModalOpen(false)}
-        onApply={handleApplyMargin}
       />
 
       {productToEdit && (

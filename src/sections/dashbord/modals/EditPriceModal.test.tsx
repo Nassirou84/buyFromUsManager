@@ -45,11 +45,11 @@ describe('EditPriceModal', () => {
     await waitFor(() => expect(sourceCost()).toHaveValue(52.5));
     expect(scrape).toHaveBeenCalledWith('https://www.amazon.com/dp/B0TEST');
     expect(screen.getByRole('status')).toHaveTextContent('scrape_price_found:52.50|40.00');
-    // Retail from the pricing method: (52.5 + 11 + 6.56 + 7.88) × 1.18 = 91.97, to the dollar.
-    expect(retail()).toHaveValue(92);
+    // Retail from the pricing method: (52.5 + 11 + 6.56 + 10 minimum margin) × 1.18 = 94.47, to the dollar.
+    expect(retail()).toHaveValue(94);
 
     fireEvent.click(screen.getByRole('button', { name: 'update_retail_price' }));
-    expect(onSave).toHaveBeenCalledWith('P-1', 92, 52.5);
+    expect(onSave).toHaveBeenCalledWith('P-1', 94, 52.5);
   });
 
   it('lets the source cost be typed, and leaves it out when unchanged', () => {
@@ -59,9 +59,9 @@ describe('EditPriceModal', () => {
     expect(onSave).toHaveBeenLastCalledWith('P-1', 60, undefined);
 
     fireEvent.change(sourceCost(), { target: { value: '30' } });
-    expect(retail()).toHaveValue(58);
+    expect(retail()).toHaveValue(65);
     fireEvent.click(screen.getByRole('button', { name: 'update_retail_price' }));
-    expect(onSave).toHaveBeenLastCalledWith('P-1', 58, 30);
+    expect(onSave).toHaveBeenLastCalledWith('P-1', 65, 30);
 
     fireEvent.change(sourceCost(), { target: { value: '' } });
     expect(screen.getByText('source_cost_invalid')).toBeInTheDocument();
@@ -118,6 +118,68 @@ describe('EditPriceModal', () => {
     expect(link).toHaveAttribute('href', 'https://www.amazon.com/dp/B0TEST');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('breaks down each variant, and reprices the ones a scrape finds', async () => {
+    scrape.mockResolvedValue({ usdPrice: 40, variants: [{ name: 'small', price: 300 }] });
+    const onSave = renderModal({
+      variants: [
+        { id: 'a', title: 'Small', price: 50 },
+        { id: 'b', title: 'Large', price: 90 },
+      ],
+      variantSourcePrices: { a: 19 },
+    });
+    expect(screen.getByLabelText('Small source_cost_label')).toHaveValue(19);
+    expect(screen.getByLabelText('Large source_cost_label')).toHaveValue(null);
+
+    fireEvent.click(screen.getByRole('button', { name: 'scrape_price_btn' }));
+    await waitFor(() => expect(screen.getByLabelText('Small variant_price')).toHaveValue(487));
+    expect(screen.getByRole('status')).toHaveTextContent('scrape_variants_found:1|2');
+    expect(screen.getByLabelText('Large variant_price')).toHaveValue(90);
+
+    fireEvent.click(screen.getByRole('button', { name: 'update_retail_price' }));
+    expect(onSave).toHaveBeenCalledWith('P-1', 78, undefined, [{ id: 'a', title: 'Small', price: 487, sourcePrice: 300 }]);
+  });
+
+  it('gives every variant the product price when the source prices none of them', async () => {
+    scrape.mockResolvedValue({ usdPrice: 300, variants: [{ name: 'Black' }] });
+    renderModal({
+      variants: [
+        { id: 'a', title: 'Noir', price: 50 },
+        { id: 'b', title: 'Blanc', price: 90 },
+      ],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'scrape_price_btn' }));
+    await waitFor(() => expect(screen.getByLabelText('Noir source_cost_label')).toHaveValue(300));
+    expect(screen.getByLabelText('Blanc source_cost_label')).toHaveValue(300);
+    expect(screen.getByLabelText('Blanc variant_price')).toHaveValue(487);
+    expect(screen.getByRole('status')).toHaveTextContent('scrape_variants_found:2|2');
+  });
+
+  it('matches a renamed variant on the source id, and saves the id of one matched by name', async () => {
+    scrape.mockResolvedValue({
+      usdPrice: 40,
+      variants: [
+        { name: 'Black', asin: 'B01', price: 300 },
+        { name: 'White', asin: 'B02', price: 19 },
+      ],
+    });
+    const onSave = renderModal({
+      variants: [
+        { id: 'a', title: 'Noir', price: 50 },
+        { id: 'b', title: 'White', price: 90 },
+      ],
+      variantSourceIds: { a: 'B01' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'scrape_price_btn' }));
+    await waitFor(() => expect(screen.getByLabelText('Noir source_cost_label')).toHaveValue(300));
+    fireEvent.click(screen.getByRole('button', { name: 'update_retail_price' }));
+    expect(onSave.mock.calls[0]?.[3]).toEqual([
+      expect.objectContaining({ id: 'a', sourcePrice: 300, sourceId: 'B01' }),
+      expect.objectContaining({ id: 'b', sourcePrice: 19, sourceId: 'B02' }),
+    ]);
   });
 
   it('cannot scrape a product without a source URL', () => {

@@ -53,12 +53,18 @@ export const ReturnsMetrics: React.FC = () => {
       icon: 'assignment_return',
       iconBox: 'bg-[#eff4ff] dark:bg-slate-800 text-[#004ac6] dark:text-blue-400',
       value: show((s) => s.open.count),
-      trend: data && data.open.createdToday > 0 && (
+      // Refused pickups need someone to act, so they take the trend slot when there are any.
+      trend: data && (data.open.pickupsRefused > 0 ? (
+        <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#ffdad6] dark:bg-red-950/60 text-[#ba1a1a] dark:text-red-300 text-[11px] font-bold">
+          <Icon name="cancel" className="text-[14px]" />
+          {t('rma_pickups_refused', { count: data.open.pickupsRefused })}
+        </span>
+      ) : data.open.createdToday > 0 && (
         <span className="flex items-center gap-0.5 text-[#004ac6] dark:text-blue-400 text-[11px] font-semibold">
           <Icon name="trending_up" className="text-[14px]" />
           {t('rma_today_delta', { count: data.open.createdToday })}
         </span>
-      ),
+      )),
       footLabel: t('rma_awaiting_pickup'),
       footValue: show((s) => t('rma_returns_count', { count: s.open.awaitingPickup })),
     },

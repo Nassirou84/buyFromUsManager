@@ -6,6 +6,8 @@ export interface BatchAssignReturnCollectionPayload {
   driver_id: number | string;
   // Initiated returns to collect, identified by their uid.
   returns: { uid: string }[];
+  // Date the driver is scheduled to collect these returns, as YYYY-MM-DD.
+  collection_date: string;
 }
 
 interface BatchAssignReturnCollectionResponse {
@@ -17,7 +19,7 @@ interface BatchAssignReturnCollectionResponse {
 // "return_collection" assignment (with a pickup PIN) for each given return. Returns that
 // aren't "initiated" or already have a collection assigned are skipped, so `processed`
 // can be lower than the number sent. Errors: no_returns_provided, driver_not_found,
-// user_is_not_driver.
+// user_is_not_driver, collection_date_is_required, invalid_collection_date.
 export const batchAssignReturnCollection = async (
   payload: BatchAssignReturnCollectionPayload,
 ): Promise<BatchAssignReturnCollectionResponse> => {

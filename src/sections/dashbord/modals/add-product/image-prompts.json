@@ -1,0 +1,150 @@
+{
+  "Electronique": {
+    "default": "Show the product on its own with clean, modern tech styling, soft reflections and crisp detail on screens, ports and finishes.",
+    "subcategories": {
+      "Smartphones & Appareils mobiles": "Show the device on its own, front and back only as visible in the photos, with premium tech lighting that brings out the screen and finish.",
+      "Composants électroniques": "Show the component on a clean neutral surface with sharp macro-level detail on connectors, pins and markings.",
+      "Tablettes": "Show the tablet on its own on a tidy desk or plain studio surface, with soft light and no glare on the screen.",
+      "Audio & Systèmes sonores": "Show the audio product in a calm, modern listening space, with warm side lighting that brings out its textures and controls.",
+      "Appareils photo & Photographie": "Show the camera gear on a dark matte surface with directional light that highlights the lens, grip and dials.",
+      "Téléviseurs": "Show the television straight and level in a bright modern living room, at a believable size, with no reflections on the screen.",
+      "Accessoires": "Show the accessory on its own on a clean modern desk, with soft light and sharp detail on connectors and finish.",
+      "Appareils Connectés": "Show the connected device where it would be used, in a modern uncluttered setting, with a believable size."
+    }
+  },
+  "Ordinateur": {
+    "default": "Show the product on its own in a clean, modern workspace with even lighting and crisp detail.",
+    "subcategories": {
+      "Ordinateurs de bureau & Stations": "Show the computer on a spacious, tidy desk in a modern office, with cables hidden.",
+      "PC & Ultrabooks": "Show the laptop on a clean desk with soft window light, keeping its keyboard, ports and thin profile clear.",
+      "Composants informatique": "Show the component on a dark neutral surface with sharp detail on connectors, fans and heatsinks.",
+      "Stockage de données": "Show the storage device on a clean light surface, close enough to read its form and connectors.",
+      "Périphériques informatiques": "Show the accessory in use position on a tidy desk, with its buttons and connectors easy to see.",
+      "Écrans & Moniteurs": "Show the monitor straight and level on a tidy desk, with no reflections on the screen.",
+      "Réseaux & Connectivité": "Show the networking device on a clean shelf or desk, with antennas and ports clearly visible.",
+      "Imprimantes, Scanners": "Show the machine in a bright, tidy home office, at a believable size.",
+      "Logiciels & Systèmes d'exploitation": "Show the software box or card as it appears in the photo, on a plain studio background."
+    }
+  },
+  "Jeux & Consoles": {
+    "default": "Show the product in a tidy gaming space with subtle coloured accent lighting.",
+    "subcategories": {
+      "Consoles de Jeux": "Show the console and only the accessories visible in the photos, in a modern living room with subtle accent lighting.",
+      "Jeux Vidéo": "Show the game case upright, straight and fully readable, on a simple background with subtle accent lighting.",
+      "Accessoires Gaming": "Show the accessory on a gaming desk with soft coloured backlight that does not change its real colour.",
+      "Jeux de Société & Cartes": "Show the box as it appears in the photo on a wooden table in a warm family room."
+    }
+  },
+  "Automobile": {
+    "default": "Show the product in a clean, well-lit garage or automotive studio.",
+    "subcategories": {
+      "Pièces détachées": "Show the part on a clean workbench with sharp detail on its mounting points and connectors.",
+      "Pneus & Jantes": "Show the tyre or rim upright in a clean automotive studio, with the tread or spokes clearly lit.",
+      "Système audio embarqué": "Show the audio unit on its own against a dark, modern automotive background.",
+      "Entretien & Esthétique automobile": "Show the care product in a clean detailing garage next to a glossy car panel.",
+      "Accessoires intérieurs & extérieurs": "Show the accessory fitted where it is used on a clean, unbranded car.",
+      "Outillage & Équipement de garage": "Show the tool or equipment in an organised professional workshop.",
+      "Huiles, Liquides & Produits chimiques": "Show the container upright with its label straight and readable, on a clean workshop surface."
+    }
+  },
+  "Mode": {
+    "default": "Show the item worn by an adult Black model posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length. Keep the product large, sharp and the main focus.",
+    "subcategories": {
+      "Vêtements Femme": "Show the garment worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so its cut and fall are clear.",
+      "Vêtements Homme": "Show the garment worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so its cut and fit are clear.",
+      "Vêtements Enfant & Bébé": "Show the garment on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Chaussures": "Show the shoes worn by an adult Black model posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed from the knees down.",
+      "Sacs, Bagages & Maroquinerie": "Show the bag carried by an adult Black model in a clean sportswear-store catalogue style on a plain light grey studio backdrop, at a believable size. Keep the product large, sharp and the main focus.",
+      "Accessoires de mode": "Show the accessory worn by an adult Black model in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed closely around it.",
+      "Bijoux & Horlogerie": "Show a close-up of the piece worn on the matching part of a Black adult's body, with soft light that brings out metal and stones.",
+      "Lingerie, Sous-vêtements": "Show the item on a neutral mannequin or neatly laid flat in a bright, clean showroom. No person in the image."
+    }
+  },
+  "Soin et Beaute": {
+    "default": "Show the product on a clean, bright surface with a fresh, elegant beauty styling.",
+    "subcategories": {
+      "Soins de la peau": "Show the skincare product on a stone or marble surface with soft natural light and a touch of water or greenery.",
+      "Maquillage & Cosmétiques": "Show the cosmetic on a clean vanity surface with soft, colour-accurate light.",
+      "Soins capillaires & Coiffage": "Show the hair product or tool on a bright bathroom or salon counter.",
+      "Parfumerie & Fragrances": "Show the bottle on a reflective surface with elegant, directional light and a soft background.",
+      "Soins personnels & Hygiène": "Show the product on a clean, bright bathroom counter.",
+      "Bien-être & Compléments alimentaires": "Show the container upright with its label straight and readable, on a clean light surface. Add no health claims.",
+      "Appareils de santé & beauté": "Show the device on a clean, bright surface with its controls clearly visible.",
+      "Bain & Soins du corps": "Show the product in a calm, spa-like bathroom with folded towels and soft light."
+    }
+  },
+  "Électroménager": {
+    "default": "Show the appliance in a bright, modern home, at a believable size.",
+    "subcategories": {
+      "Gros électroménager": "Show the appliance installed in a modern kitchen or laundry room, straight on, with realistic proportions.",
+      "Petits appareils de cuisine": "Show the appliance on a clean kitchen counter with soft daylight and a few simple ingredients.",
+      "Climatisation & Traitement de l'air": "Show the unit in a bright, airy living space, placed as it would really be installed.",
+      "Entretien des sols & Nettoyage": "Show the cleaning appliance on a clean floor in a bright home.",
+      "Maison connectée & Domotique": "Show the smart device where it would be used in a modern, uncluttered home.",
+      "Éclairage & Matériel électrique": "Show the fixture or part in a modern interior with warm, realistic light."
+    }
+  },
+  "Mode Homme": {
+    "default": "Show the item worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, with the product as the main focus.",
+    "subcategories": {
+      "Vêtements": "Show the garment worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so its cut and fit are clear.",
+      "Chaussures": "Show the shoes worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed from the knees down.",
+      "Hauts et T-shirts": "Show the garment worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed from head to hips, so neckline, sleeves and fabric are clear.",
+      "Chemises": "Show the garment worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed from head to hips, so collar, buttons and fit are clear.",
+      "Pantalons et Jeans": "Show the garment worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so the waist, leg cut and length are clear.",
+      "Shorts": "Show the garment worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so the length and fit of the shorts are clear.",
+      "Vestes et Manteaux": "Show the garment worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so the shape, closure and length are clear.",
+      "Pulls et Sweats": "Show the garment worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed from head to hips, so the knit, collar and cuffs are clear.",
+      "Costumes et Blazers": "Show the garment worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so the tailoring, lapels and fit are clear.",
+      "Maillots de bain": "Show the swimwear worn by an adult Black man posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, in a simple catalogue pose.",
+      "Sacs et Accessoires": "Show the bag or accessory carried or worn by an adult Black man in a clean sportswear-store catalogue style on a plain light grey studio backdrop, at a believable size.",
+      "Sous-vêtements et Pyjamas": "Show the items on a neutral mannequin or neatly laid flat in a bright, clean showroom. No person in the image.",
+      "Montres et Bijoux": "Show a close-up of the piece worn on an adult Black man's wrist, neck or ear as it is meant to be worn, with soft light on metal and stones."
+    }
+  },
+  "Mode Femme": {
+    "default": "Show the item worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, with the product as the main focus.",
+    "subcategories": {
+      "Robes": "Show the garment worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so the length and drape of the dress are clear.",
+      "Hauts et T-shirts": "Show the garment worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed from head to hips, so neckline, sleeves and fabric are clear.",
+      "Chemises et Blouses": "Show the garment worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed from head to hips, so collar, sleeves and fabric are clear.",
+      "Pantalons et Jeans": "Show the garment worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so the waist, leg cut and length are clear.",
+      "Jupes": "Show the garment worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so the length and movement of the skirt are clear.",
+      "Vestes et Manteaux": "Show the garment worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, full length, so the shape, closure and length are clear.",
+      "Pulls et Sweats": "Show the garment worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed from head to hips, so the knit, collar and cuffs are clear.",
+      "Maillots de bain": "Show the swimwear worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, in a simple catalogue pose.",
+      "Chaussures": "Show the shoes worn by an adult Black woman posing naturally in a clean sportswear-store catalogue style on a plain light grey studio backdrop, framed from the knees down.",
+      "Sacs et Accessoires": "Show the bag or accessory carried or worn by an adult Black woman in a clean sportswear-store catalogue style on a plain light grey studio backdrop, at a believable size.",
+      "Lingerie et Pyjamas": "Show the items on a neutral mannequin or neatly laid flat in a bright, clean showroom. No person in the image.",
+      "Bijoux et Montres": "Show a close-up of the piece worn on an adult Black woman's wrist, neck or ear as it is meant to be worn, with soft light on metal and stones."
+    }
+  },
+  "Mode Enfant": {
+    "default": "Show the item on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+    "subcategories": {
+      "Robes et Jupes": "Show the dress or skirt on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Hauts et T-shirts": "Show the top on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Pantalons et Jeans": "Show the trousers on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Shorts": "Show the shorts on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Vestes et Manteaux": "Show the jacket or coat on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Pulls et Sweats": "Show the sweater on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Pyjamas": "Show the pyjamas on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Maillots de bain": "Show the swimwear on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Chaussures": "Show the pair of children's shoes side by side on a low display stand in a bright, clean showroom. No child or person in the image.",
+      "Accessoires": "Show the children's accessory neatly displayed in a bright, clean showroom. No child or person in the image."
+    }
+  },
+  "Mode Bébé": {
+    "default": "Show the item neatly displayed on a soft, clean surface. No child or person in the image.",
+    "subcategories": {
+      "Bodies et Grenouillères": "Show the bodysuit or romper on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Ensembles": "Show the outfit set on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Pyjamas": "Show the pyjamas on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Robes": "Show the dress on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Pantalons et Leggings": "Show the trousers or leggings on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Vestes et Manteaux": "Show the jacket or coat on a child-size mannequin or neatly laid flat in a bright, clean showroom. No child or person in the image.",
+      "Chaussures et Chaussons": "Show the pair of baby shoes on a soft, clean display surface. No child or person in the image.",
+      "Accessoires": "Show the baby accessory neatly displayed on a soft, clean surface. No child or person in the image."
+    }
+  }
+}

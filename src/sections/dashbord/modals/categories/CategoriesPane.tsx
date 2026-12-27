@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import useLocales from '@/locales/use-locales';
 import { Icon } from '@iconify/react';
 import { Category } from '@/types/category';
@@ -16,6 +16,11 @@ interface CategoriesPaneProps {
   onToggleAdding: (open: boolean) => void;
   onSelect: (id: number) => void;
   onAdd: (values: NewCategoryValues) => void;
+  editingId: number | null;
+  isSavingEdit?: boolean;
+  onStartEdit: (id: number) => void;
+  onSaveEdit: (id: number, values: NewCategoryValues) => void;
+  onCancelEdit: () => void;
   onDelete: (id: number, e: React.MouseEvent) => void;
 }
 
@@ -29,9 +34,20 @@ export const CategoriesPane: React.FC<CategoriesPaneProps> = ({
   onToggleAdding,
   onSelect,
   onAdd,
+  editingId,
+  isSavingEdit,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
   onDelete,
 }) => {
   const { t } = useLocales();
+  const editFormRef = useRef<HTMLDivElement>(null);
+
+  // Bring the edit form into view when it opens (only then, not on every keystroke).
+  useEffect(() => {
+    if (editingId !== null) editFormRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [editingId]);
 
   return (
   <div className="w-full md:w-80 lg:w-96 bg-[#f8f9ff] dark:bg-[#0f172a] border-r border-[#e5eeff] dark:border-slate-800 flex flex-col flex-shrink-0 justify-between overflow-hidden">
@@ -56,15 +72,37 @@ export const CategoriesPane: React.FC<CategoriesPaneProps> = ({
     {isAdding && <AddCategoryForm onSubmit={onAdd} onCancel={() => onToggleAdding(false)} />}
 
     <div className="flex-1 overflow-y-auto p-2.5 flex flex-col gap-1.5 divide-y divide-transparent">
-      {categories.map((category) => (
-        <CategoryListItem
-          key={category.id}
-          category={category}
-          isSelected={category.id === selectedCategoryId}
-          onSelect={() => onSelect(category.id)}
-          onDelete={(e) => onDelete(category.id, e)}
-        />
-      ))}
+      {categories.map((category) =>
+        category.id === editingId ? (
+          // shrink-0: the list is a scrolling flex column, so without it the form is squeezed to a row's
+          // height and its fields are cut off.
+          <div
+            key={category.id}
+            data-testid="category-edit-form"
+            ref={editFormRef}
+            className="shrink-0 rounded-xl overflow-hidden border border-blue-200 dark:border-blue-900"
+          >
+            <AddCategoryForm
+              initialValues={{ name: category.title ?? '', icon: category.icon ?? '', description: category.description ?? '' }}
+              isSubmitting={isSavingEdit}
+              onSubmit={(values) => onSaveEdit(category.id, values)}
+              onCancel={onCancelEdit}
+            />
+          </div>
+        ) : (
+          <CategoryListItem
+            key={category.id}
+            category={category}
+            isSelected={category.id === selectedCategoryId}
+            onSelect={() => onSelect(category.id)}
+            onEdit={(e) => {
+              e.stopPropagation();
+              onStartEdit(category.id);
+            }}
+            onDelete={(e) => onDelete(category.id, e)}
+          />
+        ),
+      )}
 
       {categories.length === 0 && (
         <div className="p-6 text-center text-xs text-[#565e74] dark:text-slate-400">

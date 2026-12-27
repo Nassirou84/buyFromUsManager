@@ -2,7 +2,7 @@ import React from 'react';
 import useLocales from '@/locales/use-locales';
 import { Icon } from '@/components/lucide-icon';
 import { type RmaItem } from '../../types';
-import { getRefundTypeLabelKey } from '../../shared';
+import { getLatestRefusalReason, getRefundTypeLabelKey, isPickupRefused } from '../../shared';
 import { StatusBadge } from '../common/StatusBadge';
 import { ProductThumb } from '../common/ProductThumb';
 
@@ -16,6 +16,8 @@ export const ReturnCard: React.FC<ReturnCardProps> = ({ item, onOpen }) => {
   const { t } = useLocales();
   const firstLine = item.lines[0];
   const itemsCount = t('rma_items_count', { count: item.itemCount });
+  const pickupRefused = isPickupRefused(item);
+  const refusalReason = pickupRefused ? getLatestRefusalReason(item) : '';
 
   return (
     <div
@@ -28,8 +30,26 @@ export const ReturnCard: React.FC<ReturnCardProps> = ({ item, onOpen }) => {
           onOpen(item.id);
         }
       }}
-      className="bg-white dark:bg-[#131b2e] p-4 rounded-xl transition-all cursor-pointer flex flex-col gap-2.5 border shadow-2xs border-[#e5eeff] dark:border-slate-800 hover:border-[#c3c6d7] dark:hover:border-slate-600 hover:shadow-md focus:outline-none focus:ring-1 focus:ring-[#2563eb]"
+      data-pickup-refused={pickupRefused || undefined}
+      className={`bg-white dark:bg-[#131b2e] p-4 rounded-xl transition-all cursor-pointer flex flex-col gap-2.5 border shadow-2xs hover:shadow-md focus:outline-none focus:ring-1 focus:ring-[#2563eb] ${
+        pickupRefused
+          ? 'border-[#ba1a1a] dark:border-red-500 ring-1 ring-[#ba1a1a]/30 dark:ring-red-500/30'
+          : 'border-[#e5eeff] dark:border-slate-800 hover:border-[#c3c6d7] dark:hover:border-slate-600'
+      }`}
     >
+      {pickupRefused && (
+        <div className="flex items-start gap-1.5 -mx-4 -mt-4 mb-0.5 px-4 py-2 rounded-t-xl bg-[#ffdad6] dark:bg-red-950/60 text-[#93000a] dark:text-red-300">
+          <Icon name="cancel" className="text-[16px] shrink-0 mt-px" />
+          <div className="flex flex-col min-w-0">
+            <span className="text-[12px] font-bold">{t('rma_pickup_refused')}</span>
+            {refusalReason && (
+              <span className="text-[11px] truncate" title={refusalReason}>
+                {refusalReason}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-[15px] text-[#0b1c30] dark:text-white font-bold truncate">#{item.id}</span>

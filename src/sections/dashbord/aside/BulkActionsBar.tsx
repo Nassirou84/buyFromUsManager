@@ -5,8 +5,6 @@ import { Icon } from '@/components/lucide-icon';
 interface BulkActionsBarProps {
   selectedCount: number;
   onClearSelection: () => void;
-  onForceRescrape: () => void;
-  onApplyMargin: () => void;
   onDelist: () => void;
   onRelist: () => void;
   onEditProduct: () => void;
@@ -17,8 +15,6 @@ interface BulkActionsBarProps {
 export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
   selectedCount,
   onClearSelection,
-  onForceRescrape,
-  onApplyMargin,
   onDelist,
   onRelist,
   onEditProduct,
@@ -78,29 +74,11 @@ export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
 
         <button
           type="button"
-          onClick={onForceRescrape}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[12px] font-semibold rounded-lg border border-slate-700 transition-colors"
-        >
-          <Icon name="refresh" className="text-[15px]"/>
-          <span>{t('force_rescrape_now')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onApplyMargin}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-[12px] font-semibold rounded-lg border border-slate-700 transition-colors"
-        >
-          <Icon name="trending_up" className="text-[15px]"/>
-          <span>{t('apply_margin')}</span>
-        </button>
-
-        <button
-          type="button"
           onClick={onRelist}
           className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-200 text-[12px] font-semibold rounded-lg border border-emerald-800/80 transition-colors"
         >
           <Icon name="visibility" className="text-[15px]"/>
-          <span>{t('relist_into_storefront')}</span>
+          <span>{t('relist')}</span>
         </button>
 
         <button
@@ -109,7 +87,7 @@ export const BulkActionsBar: React.FC<BulkActionsBarProps> = ({
           className="flex items-center gap-1.5 px-3 py-1.5 bg-red-950/70 hover:bg-red-900/80 text-red-200 text-[12px] font-semibold rounded-lg border border-red-800/80 transition-colors"
         >
           <Icon name="visibility_off" className="text-[15px]"/>
-          <span>{t('delist_from_storefront')}</span>
+          <span>{t('delist')}</span>
         </button>
 
         <button

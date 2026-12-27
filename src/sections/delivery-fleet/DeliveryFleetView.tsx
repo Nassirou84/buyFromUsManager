@@ -79,6 +79,8 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
   // Initiated returns waiting to be collected, and which of them are selected.
   const [collectionReturns, setCollectionReturns] = useState<CollectionReturn[]>([]);
   const [selectedReturnIds, setSelectedReturnIds] = useState<Set<string>>(new Set());
+  // Pickup date the admin must pick before return collections can be assigned.
+  const [returnCollectionDate, setReturnCollectionDate] = useState('');
 
   const selectedCourier = couriers.find((c) => c.id === selectedCourierId) || couriers[0];
   // Deliveries assigned to the selected courier, filtered by the itinerary toolbar.
@@ -178,6 +180,9 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
       createdAtStr: ret.createdAt
         ? new Date(ret.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
         : '',
+      pickupRefused: ret.isDeniedCollection === true,
+      refusalReason:
+        [...(ret.collectionReports ?? [])].reverse().find((r) => r.isDenied)?.deniedReason?.trim() ?? '',
     };
   };
 
@@ -209,11 +214,16 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
       toast.error(t('fleet_toast_no_return_selection'));
       return;
     }
+    if (!returnCollectionDate) {
+      toast.error(t('fleet_toast_no_collection_date'));
+      return;
+    }
 
     batchAssignReturnCollection(
       {
         driver_id: batchCourier.id,
         returns: selected.map((r) => ({ uid: r.id })),
+        collection_date: returnCollectionDate,
       },
       {
         onSuccess: ({ processed }) => {
@@ -221,6 +231,7 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
           // the block too: the refetch below no longer lists them either way.
           setCollectionReturns((prev) => prev.filter((r) => !selectedReturnIds.has(r.id)));
           setSelectedReturnIds(new Set());
+          setReturnCollectionDate('');
           if (processed > 0) {
             onUpdateCouriers(
               couriers.map((c) =>
@@ -253,7 +264,9 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
             t(
               code === 'driver_not_found' || code === 'user_is_not_driver'
                 ? 'fleet_toast_returns_invalid_driver'
-                : 'fleet_toast_returns_failed'
+                : code === 'collection_date_is_required' || code === 'invalid_collection_date'
+                  ? 'fleet_toast_no_collection_date'
+                  : 'fleet_toast_returns_failed'
             )
           );
         },
@@ -756,9 +769,18 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                   {t('fleet_selected', { count: selectedReturnIds.size })}
                 </span>
                 <span className="text-[#737686]">→</span>
+                <input
+                  value={returnCollectionDate}
+                  onChange={(e) => setReturnCollectionDate(e.target.value)}
+                  min={new Date().toISOString().slice(0, 10)}
+                  aria-label={t('fleet_collection_date_label')}
+                  title={t('fleet_collection_date_label')}
+                  className="h-7 px-2 text-[11px] text-[#0b1c30] dark:text-white bg-white dark:bg-gray-800 border border-[#e5eeff] dark:border-slate-700 rounded focus:outline-none focus:ring-1 focus:ring-[#2563eb]"
+                  type="date"
+                />
                 <button
                   onClick={handleAssignReturns}
-                  disabled={isAssigningReturns || selectedReturnIds.size === 0}
+                  disabled={isAssigningReturns || selectedReturnIds.size === 0 || !returnCollectionDate}
                   className="px-2.5 py-0.5 bg-[#2563eb] text-white rounded text-[11px] hover:bg-[#004ac6] transition-colors font-semibold disabled:opacity-60"
                   type="button"
                 >
@@ -780,7 +802,11 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                 collectionReturns.map((ret) => (
                   <label
                     key={ret.id}
-                    className="p-3 bg-[#eff4ff]/60 dark:bg-slate-800/60 hover:bg-[#eff4ff] dark:hover:bg-slate-800 rounded-lg flex items-start gap-2.5 transition-colors border border-transparent hover:border-[#2563eb]/20 cursor-pointer"
+                    className={`p-3 rounded-lg flex items-start gap-2.5 transition-colors border cursor-pointer ${
+                      ret.pickupRefused
+                        ? 'bg-[#ffdad6]/50 dark:bg-red-950/40 border-[#ba1a1a]/40 dark:border-red-500/40 hover:border-[#ba1a1a]'
+                        : 'bg-[#eff4ff]/60 dark:bg-slate-800/60 hover:bg-[#eff4ff] dark:hover:bg-slate-800 border-transparent hover:border-[#2563eb]/20'
+                    }`}
                   >
                     <input
                       checked={selectedReturnIds.has(ret.id)}
@@ -794,6 +820,12 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                         <span className="px-1.5 py-0.5 text-[10px] rounded uppercase font-semibold bg-[#dae2fd] text-[#004ac6] dark:bg-blue-950 dark:text-blue-300">
                           {t('fleet_returns_pickup')}
                         </span>
+                        {ret.pickupRefused && (
+                          <span className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] rounded uppercase font-bold bg-[#ba1a1a] text-white">
+                            <Icon name="cancel" className="text-[12px]" />
+                            {t('fleet_returns_pickup_refused')}
+                          </span>
+                        )}
                         {ret.customerName && (
                           <span className="text-[#565e74] dark:text-slate-400 text-[11px]">• {ret.customerName}</span>
                         )}
@@ -820,6 +852,11 @@ export const DeliveryFleetView: React.FC<DeliveryFleetViewProps> = ({
                           </span>
                         )}
                       </div>
+                      {ret.refusalReason && (
+                        <span className="mt-1 text-[12px] text-[#93000a] dark:text-red-300">
+                          {t('fleet_returns_refusal_reason', { reason: ret.refusalReason })}
+                        </span>
+                      )}
                     </div>
                   </label>
                 ))

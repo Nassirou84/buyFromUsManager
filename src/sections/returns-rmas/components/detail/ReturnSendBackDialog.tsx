@@ -18,13 +18,13 @@ interface ReturnSendBackDialogProps {
   line: RmaLine | null;
   isSending?: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (driverId: number) => void;
+  onConfirm: (driverId: number, redeliveryDate: string) => void;
 }
 
 const driverName = (driver: ApiDriver): string =>
   [driver.firstName, driver.lastName].filter(Boolean).join(' ') || driver.email || `#${driver.id}`;
 
-// Pick the driver who brings a rejected item back to the customer. The confirm button
+// Pick the driver who brings a rejected item back to the customer, and the day they do it. The confirm button
 // is a plain button so the dialog stays open while the request runs and on error.
 export const ReturnSendBackDialog: React.FC<ReturnSendBackDialogProps> = ({
   line,
@@ -35,6 +35,7 @@ export const ReturnSendBackDialog: React.FC<ReturnSendBackDialogProps> = ({
   const { t } = useLocales();
   const [search, setSearch] = useState('');
   const [driverId, setDriverId] = useState<number | null>(null);
+  const [redeliveryDate, setRedeliveryDate] = useState('');
   const { data, isLoading } = useGetDrivers(1, search.trim());
   const drivers = data?.drivers ?? [];
 
@@ -42,9 +43,10 @@ export const ReturnSendBackDialog: React.FC<ReturnSendBackDialogProps> = ({
   useEffect(() => {
     setSearch('');
     setDriverId(null);
+    setRedeliveryDate('');
   }, [line?.itemId]);
 
-  const canConfirm = driverId !== null && !isSending;
+  const canConfirm = driverId !== null && redeliveryDate !== '' && !isSending;
 
   return (
     <AlertDialog open={line !== null} onOpenChange={(open) => !isSending && onOpenChange(open)}>
@@ -119,13 +121,27 @@ export const ReturnSendBackDialog: React.FC<ReturnSendBackDialogProps> = ({
           )}
         </div>
 
+        <label className="flex flex-col gap-1">
+          <span className="text-[12px] font-semibold text-[#0b1c30] dark:text-white">
+            {t('rma_send_back_date_label')}
+          </span>
+          <input
+            type="date"
+            value={redeliveryDate}
+            onChange={(e) => setRedeliveryDate(e.target.value)}
+            min={new Date().toISOString().slice(0, 10)}
+            disabled={isSending}
+            className="h-9 w-full px-3 bg-[#eff4ff] dark:bg-slate-800 text-[13px] text-[#0b1c30] dark:text-white rounded-lg focus:outline-none focus:ring-1 focus:ring-[#2563eb] transition-colors disabled:opacity-60"
+          />
+        </label>
+
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isSending} className="text-[13px]">
             {t('rma_send_back_cancel')}
           </AlertDialogCancel>
           <button
             type="button"
-            onClick={() => driverId !== null && onConfirm(driverId)}
+            onClick={() => canConfirm && onConfirm(driverId, redeliveryDate)}
             disabled={!canConfirm}
             className="px-4 py-2 bg-[#2563eb] hover:bg-[#004ac6] text-white text-[13px] rounded-md shadow-sm transition-colors flex items-center justify-center gap-1.5 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
           >

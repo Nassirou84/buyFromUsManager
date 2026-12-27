@@ -3,7 +3,7 @@ import useLocales from '@/locales/use-locales';
 import { Icon } from '@/components/lucide-icon';
 import { formatWithCurrency } from '@/utils/lodash';
 import { type RmaItem } from '../../types';
-import { getRefundTypeLabelKey } from '../../shared';
+import { getRefundTypeLabelKey, getRefusedCloseState } from '../../shared';
 import { SectionCard } from '../common/SectionCard';
 import { ReturnInspectorNote } from './ReturnInspectorNote';
 import { ReturnCompleteDialog } from './ReturnCompleteDialog';
@@ -34,11 +34,15 @@ export const ReturnLedgerCard: React.FC<ReturnLedgerCardProps> = ({
   // approved lines are refunded, so every item must be decided first.
   const isCollected = rma.status === 'collected';
   const hasUndecided = rma.lines.some((l) => l.decision === null);
+  // A return whose pickup was refused can instead be closed with no refund, 14 days after
+  // the refusal (the customer was expected to bring it to the facility).
+  const refusedClose = getRefusedCloseState(rma);
   const canComplete =
-    isCollected && rma.lines.length > 0 && !hasUndecided && !isCompleting;
+    !isCompleting &&
+    ((isCollected && rma.lines.length > 0 && !hasUndecided) || (refusedClose?.canClose ?? false));
   // Once the case is closed the backend's figure (approved lines, discount and shipping
   // applied) replaces the local estimate.
-  const totalDue = rma.totalToBeRefunded ?? rma.reimbursementTotal;
+  const totalDue = refusedClose ? 0 : (rma.totalToBeRefunded ?? rma.reimbursementTotal);
 
   return (
     <SectionCard
@@ -93,6 +97,20 @@ export const ReturnLedgerCard: React.FC<ReturnLedgerCardProps> = ({
           </span>
         ) : (
           <>
+            {refusedClose && (
+              <span
+                className={`flex items-center gap-1.5 text-[12px] font-medium sm:mr-auto ${
+                  refusedClose.canClose ? 'text-[#ba1a1a] dark:text-red-400' : 'text-[#bc4800] dark:text-amber-300'
+                }`}
+              >
+                <Icon name="info" className="text-[16px]" />
+                {refusedClose.hasPendingPickup
+                  ? t('rma_refused_close_pickup_pending')
+                  : refusedClose.isWaitOver
+                    ? t('rma_refused_close_no_refund')
+                    : t('rma_refused_close_from', { date: refusedClose.availableOnStr })}
+              </span>
+            )}
             {hasUndecided && isCollected && (
               <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#bc4800] dark:text-amber-300 sm:mr-auto">
                 <Icon name="info" className="text-[16px]" />
@@ -114,6 +132,7 @@ export const ReturnLedgerCard: React.FC<ReturnLedgerCardProps> = ({
 
       <ReturnCompleteDialog
         rma={rma}
+        withoutRefund={refusedClose !== null}
         isOpen={isConfirmOpen}
         isCompleting={isCompleting}
         onOpenChange={setIsConfirmOpen}

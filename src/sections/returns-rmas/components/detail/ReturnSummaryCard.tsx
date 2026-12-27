@@ -30,7 +30,19 @@ export const ReturnSummaryCard: React.FC<ReturnSummaryCardProps> = ({ rma }) => 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#eff4ff]/60 dark:bg-slate-800/60 p-4 rounded-lg">
         <SummaryField label={t('rma_customer_details')} value={rma.customerEmail} truncate />
         <SummaryField label={t('rma_refund_type_label')} value={t(getRefundTypeLabelKey(rma.refundType))} />
-        <SummaryField label={t('rma_created_label')} value={rma.createdAtStr} />
+        <SummaryField
+          label={t('rma_created_label')}
+          value={
+            <span className="flex flex-col">
+              <span>{rma.createdAtStr}</span>
+              <span className="text-[11px] font-medium text-[#565e74] dark:text-slate-400">
+                {rma.createdByAdminName
+                  ? t('rma_created_by_admin', { name: rma.createdByAdminName })
+                  : t('rma_created_by_customer')}
+              </span>
+            </span>
+          }
+        />
       </div>
 
       <div className="pt-2">

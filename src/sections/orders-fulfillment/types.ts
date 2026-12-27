@@ -28,8 +28,12 @@ export interface OrderSummary {
   lifetimeDeliveredOrders: number;
   /** Orders delivered yesterday. */
   yesterdayDeliveredOrders: number;
-  /** Newly placed orders awaiting processing, shown as the sidebar badge. */
+  /** Newly placed orders awaiting processing. */
   newPlacedOrders: number;
+  /** Every order except delivered and cancelled ones, shown as the sidebar badge. */
+  notDeliveredOrders: number;
+  /** Orders per backend status (every status listed, 0 when none), shown on the status filters. */
+  statusCounts?: Record<string, number>;
 }
 
 export interface OrderItem {
