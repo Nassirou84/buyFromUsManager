@@ -9,22 +9,10 @@ export const PRODUCT_RETURNS_PAGE_SIZE = 30;
 
 // Backend lifecycle (App\Enumeration\ProductReturnStatusEnum). These are the exact
 // stored values the `status` SearchFilter (exact) matches on.
-export type ProductReturnStatus =
-  | 'initiated'
-  | 'collected'
-  | 'inspected'
-  | 'approved'
-  | 'completed'
-  | 'rejected';
+// Inspection happens while a return is `collected`; approve / reject are per item decisions.
+export type ProductReturnStatus = 'initiated' | 'collected' | 'completed';
 
-export const PRODUCT_RETURN_STATUSES: ProductReturnStatus[] = [
-  'initiated',
-  'collected',
-  'inspected',
-  'approved',
-  'completed',
-  'rejected',
-];
+export const PRODUCT_RETURN_STATUSES: ProductReturnStatus[] = ['initiated', 'collected', 'completed'];
 
 // Resolution the customer asked for (App\Entity\ProductReturn::STORE_CREDIT / ::REFUND).
 // Serialized under the `refundtype` key and matched by the `refundtype` exact filter.
@@ -88,6 +76,38 @@ export interface ApiReturnItemRedelivery {
   isCompleted?: boolean;
   createdAt?: string | null;
   completedAt?: string | null;
+}
+
+// The driver's own check of one returned item at a pickup (AssignDelivery.collectionChecks).
+// On a refused pickup the answers are recorded as given, so some can be false or null.
+export interface ApiCollectionCheck {
+  /** ProductReturnItem.id the answers are about. */
+  returnItemId: number;
+  quantityVerified: boolean;
+  /** Null when the ordered item has no serial number to check. */
+  serialVerified: boolean | null;
+  reasonVerified: boolean;
+  packaging: 'intact' | 'damaged' | 'missing' | null;
+  condition: 'as_expected' | 'damaged' | null;
+}
+
+// One pickup run for the return and what its driver reported (ProductReturn.collectionReports,
+// admin only). A pickup that isn't done yet has isCompleted false and no outcome.
+export interface ApiCollectionReport {
+  driverName: string;
+  scheduledFor?: string | null;
+  createdAt?: string | null;
+  isStarted: boolean;
+  isCompleted: boolean;
+  completedAt?: string | null;
+  /** The driver refused the pickup; the return stays initiated for a new pickup. */
+  isDenied: boolean;
+  deniedReason?: string | null;
+  /** Who signed when the parcel was collected (null on a refusal). */
+  signedName?: string | null;
+  /** 'self' (the customer) or 'someone_else'. */
+  collectedBy?: string | null;
+  checks: ApiCollectionCheck[];
 }
 
 // The order the return belongs to. Now embedded under product_return:read with the
@@ -177,6 +197,17 @@ export interface ApiProductReturn {
   completedAt?: string | null;
   completedBy?: ApiReturnUser | null;
   refunds?: ApiRefund[];
+  // Admin only: a driver refused a pickup of this return, and every pickup's driver report
+  // (oldest first). Also sent by the fleet's awaiting-collection list.
+  isDeniedCollection?: boolean;
+  collectionReports?: ApiCollectionReport[];
+  // Admin only: when a return whose pickup was refused can be closed without a refund
+  // (14 days after the latest refusal). Null when it isn't waiting after a refusal.
+  refusedCloseAvailableAt?: string | null;
+  // Admin only: the customer brought the parcel to the facility; who collected it and when.
+  facilityCollection?: { collectedAt: string; collectedByName: string } | null;
+  // Admin only: the admin who opened the return for the customer (null when opened on the storefront).
+  createdByAdminName?: string | null;
 }
 
 // API Platform admin collection: GET /product_returns (product_return:read).

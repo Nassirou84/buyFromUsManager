@@ -9,8 +9,6 @@ const renderBar = (selectedCount: number, onManageRelations = vi.fn()): void => 
     <BulkActionsBar
       selectedCount={selectedCount}
       onClearSelection={vi.fn()}
-      onForceRescrape={vi.fn()}
-      onApplyMargin={vi.fn()}
       onDelist={vi.fn()}
       onRelist={vi.fn()}
       onEditProduct={vi.fn()}
@@ -34,7 +32,15 @@ describe('BulkActionsBar', () => {
 
     expect(screen.queryByRole('button', { name: 'manage_relations' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'edit_product' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'apply_margin' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'relist' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'delist' })).toBeInTheDocument();
+  });
+
+  it('no longer offers force re-scrape or apply markup', () => {
+    renderBar(2);
+
+    expect(screen.queryByRole('button', { name: 'force_rescrape_now' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'apply_margin' })).not.toBeInTheDocument();
   });
 
   it('renders nothing without a selection', () => {

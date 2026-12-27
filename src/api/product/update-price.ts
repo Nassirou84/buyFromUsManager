@@ -5,15 +5,26 @@ export interface UpdatePriceVars {
   uid: string;
   newPrice: number;
   usdPrice?: number;
+  variants?: VariantPriceUpdate[];
+}
+
+/** A variant whose final price or source cost changed. */
+export interface VariantPriceUpdate {
+  id: string;
+  title: string;
+  price: number;
+  sourcePrice?: number;
+  sourceId?: string;
 }
 
 // POST /product/change-price { uid, newPrice, usdPrice? }. usdPrice, when given, also replaces the source cost.
-const updatePrice = async (uid: string, newPrice: number, usdPrice?: number): Promise<unknown> => {
+const updatePrice = async (uid: string, newPrice: number, usdPrice?: number, variants?: VariantPriceUpdate[]): Promise<unknown> => {
   try {
     const response = await axios.post<unknown>(`/product/change-price`, {
       newPrice: newPrice,
       uid: uid,
       ...(usdPrice !== undefined ? { usdPrice } : {}),
+      ...(variants?.length ? { variants } : {}),
     });
     return response.data;
   } catch (error) {
@@ -24,8 +35,8 @@ const updatePrice = async (uid: string, newPrice: number, usdPrice?: number): Pr
 
 const useUpdatePrice = (): UseMutationResult<unknown, unknown, UpdatePriceVars> => {
   return useMutation({
-    mutationFn: ({ uid, newPrice, usdPrice }: UpdatePriceVars) =>
-      updatePrice(uid, newPrice, usdPrice)
+    mutationFn: ({ uid, newPrice, usdPrice, variants }: UpdatePriceVars) =>
+      updatePrice(uid, newPrice, usdPrice, variants)
   });
 };
 

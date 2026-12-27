@@ -33,8 +33,8 @@ const errorKey = (error: unknown) => {
  * Customer page: the customer's devices and the support recovery flow. When a customer has
  * lost every trusted device, they sign in on their new device (listed here as pending), and
  * the agent runs identity checks. At least two strong checks must pass (card digits checked
- * by the API, phone call to the number on file, ID document); the device then becomes
- * trusted after the waiting period, and the customer is alerted everywhere.
+ * by the API, phone call to the number on file, ID document); the device is then trusted at
+ * once, and the customer is alerted everywhere.
  */
 export const DevicesRecoveryCard: React.FC<DevicesRecoveryCardProps> = ({ customerId }) => {
   const { t } = useLocales();
@@ -55,7 +55,8 @@ export const DevicesRecoveryCard: React.FC<DevicesRecoveryCardProps> = ({ custom
   const [checkingPin, setCheckingPin] = useState(false);
 
   const recoverable = useMemo(
-    () => (data?.devices ?? []).filter((d) => d.status !== 'trusted' && d.keyBound && !d.trustScheduledAt),
+    // A device still waiting after an email confirmation can be recovered too: it is trusted at once.
+    () => (data?.devices ?? []).filter((d) => d.status !== 'trusted' && d.keyBound),
     [data?.devices],
   );
   const strongChecks = (pinMatch ? 1 : 0) + (cardMatch ? 1 : 0) + (phoneVerified ? 1 : 0) + (idVerified ? 1 : 0);
@@ -113,7 +114,7 @@ export const DevicesRecoveryCard: React.FC<DevicesRecoveryCardProps> = ({ custom
       },
       {
         onSuccess: () => {
-          toast.success(t('device_recovery_scheduled', { hours: data?.waitHours ?? 48 }));
+          toast.success(t('device_recovery_trusted'));
           resetForm();
         },
         onError: (error) => toast.error(t(errorKey(error), { defaultValue: t('device_recovery_error_generic') })),
@@ -290,7 +291,7 @@ export const DevicesRecoveryCard: React.FC<DevicesRecoveryCardProps> = ({ custom
                     onClick={submit}
                   >
                     <ShieldCheck className="w-4 h-4" />
-                    {t('device_recovery_submit', { hours: data.waitHours })}
+                    {t('device_recovery_submit')}
                   </button>
                 </div>
               </>

@@ -11,8 +11,8 @@ import { ExtrasStep } from '../add-product/ExtrasStep';
 import { ModalHeader } from '../add-product/ModalHeader';
 import { ReviewStep } from '../add-product/ReviewStep';
 import { Stepper } from '../add-product/Stepper';
-import { ProductFormValues, useProductForm } from '../add-product/use-product-form';
-import { useAutoPolishUploads } from '../add-product/use-auto-polish';
+import { isValidSupplierLink, ProductFormValues, useProductForm } from '../add-product/use-product-form';
+import { useImagePolish } from '../add-product/use-image-polish';
 
 const EDIT_STEPS: Step[] = ['review', 'extras'];
 const MARKETPLACES: Marketplace[] = ['amazon', 'ebay', 'bestbuy', 'walmart', 'other'];
@@ -27,6 +27,9 @@ const toFormValues = (product: Product): Partial<ProductFormValues> => ({
   subCategory: product.subcategory?.id ?? 0,
   seller: MARKETPLACES.find((m) => m === product.seller?.toLowerCase()) ?? 'other',
   scrappingUrl: product.scrappingUrl ?? '',
+  // Products saved before the field existed fall back to their scraped url.
+  currentSupplierLink: product.currentSupplierLink ?? product.scrappingUrl ?? '',
+  sellerAsin: product.sellerAsin ?? '',
   usdPrice: product.usdPrice ?? 0,
   retailPrice: product.fullPrice ?? 0,
   description: product.description ?? '',
@@ -56,6 +59,8 @@ const toFormValues = (product: Product): Partial<ProductFormValues> => ({
     title: String(v.title ?? v.name ?? ''),
     price: Number(v.price ?? 0),
     image: String(v.image ?? v.photo ?? ''),
+    sourcePrice: product.variantSourcePrices?.[String(v.id ?? `variant-${product.id}-${i}`)],
+    sourceId: product.variantSourceIds?.[String(v.id ?? `variant-${product.id}-${i}`)],
   })),
 });
 
@@ -80,8 +85,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
   const { mutateAsync: updateProduct, isPending } = useEditProduct();
   const { values, setField } = useProductForm(toFormValues(product));
   const [step, setStep] = useState<Step>('review');
-  // Newly uploaded variant images and product photos are polished by the AI as soon as they are picked.
-  const autoPolish = useAutoPolishUploads(setField);
+  // Product photos and variant images are polished by the AI only when the admin asks (per picture or all).
+  const imagePolish = useImagePolish(setField, values.variants);
 
   const editProduct = async () => {
     const title = values.title.trim();
@@ -93,16 +98,21 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
       toast.error(t('priceRequired'));
       return;
     }
-    if (autoPolish.polishingVariantIds.length > 0) {
+    if (imagePolish.polishingVariantIds.length > 0) {
       toast.error(t('variant_images_still_polishing'));
       return;
     }
-    if (autoPolish.polishingImageUrls.length > 0) {
+    if (imagePolish.polishingImageUrls.length > 0) {
       toast.error(t('product_images_still_polishing'));
       return;
     }
     if (values.sizeSupport && !values.sizeType) {
       toast.error(t('size_type_required'));
+      return;
+    }
+    if (!isValidSupplierLink(values.currentSupplierLink)) {
+      toast.error(t('current_supplier_link_required'));
+      setStep('review');
       return;
     }
     if (values.variants.some((v) => !v.title.trim() || !(Number(v.price) >= 0))) {
@@ -127,6 +137,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
         // The api rejects an unknown category, so only send it when one is set.
         ...(category ? { category } : {}),
         title,
+        currentSupplierLink: values.currentSupplierLink.trim(),
+        sellerAsin: values.sellerAsin.trim(),
         details,
         features,
         images: await Promise.all(
@@ -140,6 +152,9 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
             image: v.imageFile ? await fileToDataUri(v.imageFile) : v.image,
           })),
         ),
+        // Apart from `variants`, which the store shows to shoppers. JSON.stringify drops the unknown ones.
+        variantSourcePrices: Object.fromEntries(variants.map((v) => [v.id, v.sourcePrice])),
+        variantSourceIds: Object.fromEntries(variants.map((v) => [v.id, v.sourceId])),
       };
       await updateProduct({ productUid: product.uid ?? String(product.id), data });
     } catch {
@@ -176,10 +191,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
             onNext={() => setStep('extras')}
             onCancel={onClose}
             preserveInitialPricing
-            onImagesUploaded={(uploaded) => autoPolish.polishProductUploads(uploaded, values.title)}
-            polishingImageUrls={autoPolish.polishingImageUrls}
-            failedImageUrls={autoPolish.failedImageUrls}
-            onRetryImage={(image) => autoPolish.polishProductUploads([image], values.title)}
+            imagePolish={imagePolish}
           />
         )}
 
@@ -192,21 +204,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
             onCancel={onClose}
             submitLabel={t('save_changes')}
             isSaving={isPending}
-            polishingVariantIds={autoPolish.polishingVariantIds}
-            failedVariantIds={autoPolish.failedVariantIds}
-            onRetryVariantImage={(id) => {
-              const variant = values.variants.find((v) => v.id === id);
-              if (variant?.imageFile) {
-                autoPolish.polishVariantUpload(id, variant.imageFile, [values.title, variant.title].filter(Boolean).join(' - '));
-              }
-            }}
-            onVariantImageUploaded={(id, file) =>
-              autoPolish.polishVariantUpload(
-                id,
-                file,
-                [values.title, values.variants.find((v) => v.id === id)?.title].filter(Boolean).join(' - '),
-              )
-            }
+            imagePolish={imagePolish}
           />
         )}
       </div>

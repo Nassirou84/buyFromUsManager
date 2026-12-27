@@ -45,8 +45,9 @@ const settle = async (index: number, outcome: 'ok' | 'fail', message: string | n
   });
 };
 
+// Ticks "Polish the main image" unless `polishMain` is false (the panel's own default).
 const renderPanel = (
-  props: Partial<React.ComponentProps<typeof ImageGenerationModal>> = {},
+  { polishMain = true, ...props }: Partial<React.ComponentProps<typeof ImageGenerationModal>> & { polishMain?: boolean } = {},
 ): { onApply: ReturnType<typeof vi.fn>; onClose: ReturnType<typeof vi.fn> } => {
   const onApply = vi.fn();
   const onClose = vi.fn();
@@ -66,6 +67,7 @@ const renderPanel = (
       {...props}
     />,
   );
+  if (polishMain) fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_polish_main/ }));
   return { onApply, onClose };
 };
 
@@ -86,22 +88,30 @@ describe('ImageGenerationModal', () => {
     URL.revokeObjectURL = vi.fn();
   });
 
-  it('starts from the cover photo, the product subcategory, studio and lifestyle shots, 3 showcase images', () => {
+  it('starts from the cover photo, the product subcategory, worn shots for shoes, 3 showcase images', () => {
     renderPanel();
 
     expect(screen.getByRole('radio', { name: 'image_gen_source_n:1' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText('subcategory')).toHaveValue('11');
-    expect(screen.getByRole('checkbox', { name: /image_gen_style_studio/ })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('checkbox', { name: /image_gen_style_lifestyle/ })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('checkbox', { name: /image_gen_style_worn/ })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('checkbox', { name: /image_gen_style_studio/ })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('checkbox', { name: /image_gen_style_lifestyle/ })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('checkbox', { name: /image_gen_style_worn/ })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('radio', { name: '3' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeEnabled();
+  });
+
+  it('goes back to studio and lifestyle shots outside clothing and shoes', () => {
+    renderPanel();
+    fireEvent.change(screen.getByLabelText('subcategory'), { target: { value: '21' } });
+
+    expect(screen.getByRole('checkbox', { name: /image_gen_style_studio/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('checkbox', { name: /image_gen_style_in_use/ })).toHaveAttribute('aria-checked', 'false');
   });
 
   it('polishes the source photo first, then stages the showcase shots from the polished one', async () => {
     renderPanel();
     fireEvent.change(screen.getByLabelText('subcategory'), { target: { value: '21' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_worn/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_in_use/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_studio/ }));
     fireEvent.click(screen.getByRole('radio', { name: '4' }));
     fireEvent.change(screen.getByLabelText('image_gen_instructions'), { target: { value: ' warm tones ' } });
@@ -118,7 +128,6 @@ describe('ImageGenerationModal', () => {
       subcategory: 'Smartphones',
       features: [],
       specs: ['Weight: 300 g'],
-      instructions: 'warm tones',
     });
     expect(screen.getByText('image_gen_polishing')).toBeInTheDocument();
 
@@ -131,9 +140,32 @@ describe('ImageGenerationModal', () => {
       ['showcase', 'lifestyle'],
       ['showcase', 'worn'],
     ]);
+    expect(calls.slice(1).map((c) => c.vars.instructions)).toEqual(Array(4).fill('warm tones'));
     const from = calls[1].vars.source;
     expect('file' in from && from.file.type).toBe('image/png');
     expect(screen.getByRole('checkbox', { name: 'image_gen_main_label' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('does not polish the main image until the admin ticks it', async () => {
+    const { onApply } = renderPanel({ polishMain: false });
+    expect(screen.getByRole('checkbox', { name: /image_gen_polish_main/ })).not.toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: '2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:2' }));
+
+    // Only showcase shots, straight from the source photo.
+    expect(calls.map((c) => c.vars.mode)).toEqual(['showcase', 'showcase']);
+    expect(calls.map((c) => c.vars.source)).toEqual([{ url: COVER }, { url: COVER }]);
+    expect(screen.queryByText('image_gen_polishing')).not.toBeInTheDocument();
+
+    await settle(0, 'ok');
+    await settle(1, 'ok');
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_add_selected:2' }));
+
+    // The source photo stays on the product.
+    const result = onApply.mock.calls[0][0] as GeneratedImagesResult;
+    expect(result.main).toBeUndefined();
+    expect(result.replaceUrl).toBeUndefined();
+    expect(result.showcase).toHaveLength(2);
   });
 
   it('sends the product details already filled in, so the AI generates the exact product', () => {
@@ -213,6 +245,7 @@ describe('ImageGenerationModal', () => {
 
   it('puts the polished photo in place of its source and adds the chosen showcase shots', async () => {
     const { onApply, onClose } = renderPanel();
+    fireEvent.change(screen.getByLabelText('subcategory'), { target: { value: '21' } });
     fireEvent.click(screen.getByRole('radio', { name: '2' }));
     fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:3' }));
     await settle(0, 'ok');
@@ -243,6 +276,7 @@ describe('ImageGenerationModal', () => {
 
   it('needs at least one kind of shot', () => {
     renderPanel();
+    fireEvent.change(screen.getByLabelText('subcategory'), { target: { value: '21' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_studio/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_lifestyle/ }));
 
@@ -263,6 +297,26 @@ describe('ImageGenerationModal', () => {
 });
 
 describe('styleForShot', () => {
+  it('offers no spec graphic for fashion, and keeps it elsewhere', () => {
+    renderPanel();
+    expect(screen.queryByRole('checkbox', { name: /image_gen_style_specs/ })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('subcategory'), { target: { value: '21' } });
+    expect(screen.getByRole('checkbox', { name: /image_gen_style_specs/ })).toBeInTheDocument();
+  });
+
+  it('changes the shot options between fashion and electronics', () => {
+    renderPanel();
+    const option = (key: string) => screen.queryByRole('checkbox', { name: new RegExp(key) });
+    expect(option('image_gen_style_back')).toBeInTheDocument();
+    expect(option('image_gen_style_worn')).toBeInTheDocument();
+    expect(option('image_gen_style_ports')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('subcategory'), { target: { value: '21' } });
+    expect(option('image_gen_style_ports')).toBeInTheDocument();
+    expect(option('image_gen_style_in_use')).toBeInTheDocument();
+  });
+
   it('cycles through the chosen styles', () => {
     expect([0, 1, 2, 3].map((i) => styleForShot(['worn', 'specs', 'detail'], i))).toEqual(['worn', 'specs', 'detail', 'worn']);
   });

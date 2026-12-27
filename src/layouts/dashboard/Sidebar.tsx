@@ -4,6 +4,8 @@ import { BadgePercent, Bus, CircleHelp, ExternalLink, GalleryHorizontal, Gallery
 import Link from 'next/link';
 import { useIsSuperAdmin } from '@/auth/hooks';
 import useGetOrderSummary from '@/api/order/get-summary';
+import { useGetProductReturnsSummary } from '@/api/returns/get-product-returns-summary';
+import { useGetDeliveryFleetSummary } from '@/api/order/get-delivery-fleet-summary';
 import LanguagePoppever from './language-poppever';
 
 export type NavigationPath =
@@ -96,9 +98,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { t } = useLocales();
   const isSuperAdmin = useIsSuperAdmin();
   const { data: orderSummary } = useGetOrderSummary();
+  const { data: returnsSummary } = useGetProductReturnsSummary();
+  const { data: fleetSummary } = useGetDeliveryFleetSummary();
 
   const navBadges: Partial<Record<NavigationPath, number>> = {
-    'orders-fulfillment': orderSummary?.newPlacedOrders ?? 0,
+    // Every order except delivered and cancelled ones.
+    'orders-fulfillment': orderSummary?.notDeliveredOrders ?? 0,
+    // Returns not completed yet (initiated or collected).
+    'returns-rmas': returnsSummary?.open.count ?? 0,
+    // Order deliveries not completed + returns not collected yet (no pickup booked, or one on).
+    'delivery-fleet': fleetSummary
+      ? fleetSummary.runs.deliveries + fleetSummary.queue.returnsToCollect + fleetSummary.runs.collections
+      : 0,
   };
 
   return (

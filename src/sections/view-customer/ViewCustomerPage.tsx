@@ -16,6 +16,7 @@ import {
   AddressesCard,
   BackButton,
   CustomerHeader,
+  CustomerTabsSection,
   CustomerUnavailable,
   DevicesRecoveryCard,
   GoodwillCreditButton,
@@ -93,29 +94,33 @@ const ViewCustomerPage = () => {
         <AddressesCard addresses={customer.addresses} customerName={customer.name} />
       </div>
 
-      {/* Devices and support recovery (customer lost their trusted devices) */}
-      <DevicesRecoveryCard customerId={id} />
-
-      <OrdersHistoryCard
-        customerName={customer.name}
-        orders={orders}
-        totalOrders={totalOrders}
-        recentCount={recentCount}
-        onSelectOrder={setDetailOrder}
-        onViewInvoice={setInvoiceOrder}
-        onResendNotification={(order) =>
-          toast.success(t('customers_toast_notification', { order: order.orderNumber }))
+      <CustomerTabsSection
+        ordersCount={totalOrders}
+        orders={
+          <OrdersHistoryCard
+            customerName={customer.name}
+            orders={orders}
+            totalOrders={totalOrders}
+            recentCount={recentCount}
+            onSelectOrder={setDetailOrder}
+            onViewInvoice={setInvoiceOrder}
+            onResendNotification={(order) =>
+              toast.success(t('customers_toast_notification', { order: order.orderNumber }))
+            }
+            onPrintStatement={() => {
+              toast.success(t('customers_toast_statement', { name: customer.name }));
+              window.print();
+            }}
+            isLoadingOrders={ordersQuery.isLoading}
+            isOrdersError={ordersQuery.isError}
+            showLoadMore={showLoadMore}
+            loadMoreDisabled={ordersQuery.isFetchingNextPage}
+            loadMoreCount={loadMoreCount}
+            onLoadMore={onLoadMore}
+          />
         }
-        onPrintStatement={() => {
-          toast.success(t('customers_toast_statement', { name: customer.name }));
-          window.print();
-        }}
-        isLoadingOrders={ordersQuery.isLoading}
-        isOrdersError={ordersQuery.isError}
-        showLoadMore={showLoadMore}
-        loadMoreDisabled={ordersQuery.isFetchingNextPage}
-        loadMoreCount={loadMoreCount}
-        onLoadMore={onLoadMore}
+        // Devices and support recovery (customer lost their trusted devices)
+        devices={<DevicesRecoveryCard customerId={id} />}
       />
 
       <OrderDetailsModal

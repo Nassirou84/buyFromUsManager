@@ -17,6 +17,8 @@ interface ReturnCompleteDialogProps {
   rma: RmaItem;
   isOpen: boolean;
   isCompleting?: boolean;
+  /** Closing a return whose pickup was refused: nothing came back, so nothing is refunded. */
+  withoutRefund?: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
 }
@@ -35,6 +37,7 @@ export const ReturnCompleteDialog: React.FC<ReturnCompleteDialogProps> = ({
   rma,
   isOpen,
   isCompleting = false,
+  withoutRefund = false,
   onOpenChange,
   onConfirm,
 }) => {
@@ -59,33 +62,42 @@ export const ReturnCompleteDialog: React.FC<ReturnCompleteDialogProps> = ({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="flex flex-col gap-2 p-3 rounded-lg bg-[#eff4ff]/60 dark:bg-slate-800/60 text-[12px]">
-          <span className="font-semibold text-[#0b1c30] dark:text-white">{t('rma_complete_dialog_check_title')}</span>
-          <ul className="flex flex-col gap-1.5">
-            {CHECKLIST_KEYS.map((key) => (
-              <li key={key} className="flex items-start gap-1.5 text-[#565e74] dark:text-slate-300">
-                <Icon name="check_circle" className="text-[14px] mt-px shrink-0 text-[#2563eb] dark:text-blue-400" />
-                <span>{t(key)}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 pt-2 mt-0.5 border-t border-[#dbe4ff] dark:border-slate-700 text-[#565e74] dark:text-slate-400">
-            <span>
-              {t('rma_complete_dialog_approved')}:{' '}
-              <span className="font-semibold text-emerald-700 dark:text-emerald-300">{approvedCount}</span>
-            </span>
-            <span>
-              {t('rma_complete_dialog_rejected')}:{' '}
-              <span className="font-semibold text-[#ba1a1a] dark:text-red-400">{rejectedCount}</span>
-            </span>
-            <span>
-              {t('rma_payout_dest')}:{' '}
-              <span className="font-semibold text-[#0b1c30] dark:text-white">{t(getRefundTypeLabelKey(rma.refundType))}</span>
-            </span>
+        {withoutRefund ? (
+          <div className="flex items-start gap-2 p-3 rounded-lg bg-[#ffdad6] dark:bg-red-950/60 text-[#93000a] dark:text-red-300 text-[12px]">
+            <Icon name="error" className="text-[16px] shrink-0 mt-px" />
+            <span>{t('rma_complete_dialog_refused_no_refund')}</span>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-col gap-2 p-3 rounded-lg bg-[#eff4ff]/60 dark:bg-slate-800/60 text-[12px]">
+            <span className="font-semibold text-[#0b1c30] dark:text-white">{t('rma_complete_dialog_check_title')}</span>
+            <ul className="flex flex-col gap-1.5">
+              {CHECKLIST_KEYS.map((key) => (
+                <li key={key} className="flex items-start gap-1.5 text-[#565e74] dark:text-slate-300">
+                  <Icon name="check_circle" className="text-[14px] mt-px shrink-0 text-[#2563eb] dark:text-blue-400" />
+                  <span>{t(key)}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-2 mt-0.5 border-t border-[#dbe4ff] dark:border-slate-700 text-[#565e74] dark:text-slate-400">
+              <span>
+                {t('rma_complete_dialog_approved')}:{' '}
+                <span className="font-semibold text-emerald-700 dark:text-emerald-300">{approvedCount}</span>
+              </span>
+              <span>
+                {t('rma_complete_dialog_rejected')}:{' '}
+                <span className="font-semibold text-[#ba1a1a] dark:text-red-400">{rejectedCount}</span>
+              </span>
+              <span>
+                {t('rma_payout_dest')}:{' '}
+                <span className="font-semibold text-[#0b1c30] dark:text-white">{t(getRefundTypeLabelKey(rma.refundType))}</span>
+              </span>
+            </div>
+          </div>
+        )}
 
-        <p className="text-[12px] font-medium text-[#ba1a1a] dark:text-red-400">{t('rma_complete_dialog_irreversible')}</p>
+        <p className="text-[12px] font-medium text-[#ba1a1a] dark:text-red-400">
+          {t(withoutRefund ? 'rma_complete_dialog_irreversible_no_refund' : 'rma_complete_dialog_irreversible')}
+        </p>
 
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isCompleting} className="text-[13px]">

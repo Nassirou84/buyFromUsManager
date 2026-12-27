@@ -16,6 +16,10 @@ export interface ProductFormValues {
   subCategory: number;
   seller: Marketplace;
   scrappingUrl: string;
+  // Where the product is bought from now: the scraped url, or typed by the admin. Required by the form only.
+  currentSupplierLink: string;
+  // The product's id at the seller (an Amazon ASIN, for instance). Optional but recommended.
+  sellerAsin: string;
   supplierInfo: string;
   usdPrice: number;
   retailPrice: number;
@@ -51,6 +55,8 @@ const INITIAL_VALUES: ProductFormValues = {
   subCategory: 0,
   seller: 'other',
   scrappingUrl: '',
+  currentSupplierLink: '',
+  sellerAsin: '',
   supplierInfo: '',
   usdPrice: 0,
   retailPrice: 0,
@@ -73,6 +79,17 @@ const INITIAL_VALUES: ProductFormValues = {
   keywords: [],
   variants: [],
 };
+
+// The supplier link must be a full http(s) address.
+export function isValidSupplierLink(value: string): boolean {
+  const link = value.trim();
+  if (!/^https?:\/\//i.test(link)) return false;
+  try {
+    return Boolean(new URL(link).hostname);
+  } catch {
+    return false;
+  }
+}
 
 // Shared form state for the review and extras steps; each step edits it through `setField`.
 export function useProductForm(initialValues?: Partial<ProductFormValues>) {
@@ -123,6 +140,11 @@ export function buildProductFormData(values: ProductFormValues): FormData {
       })),
     ),
   );
+  // Source costs travel apart from `variants`, which the store shows to shoppers: only admins get them back.
+  const sourcePrices = variants.filter((v) => v.sourcePrice && v.sourcePrice > 0).map((v) => [v.id, v.sourcePrice]);
+  if (sourcePrices.length > 0) fd.append('variantSourcePrices', JSON.stringify(Object.fromEntries(sourcePrices)));
+  const sourceIds = variants.filter((v) => v.sourceId).map((v) => [v.id, v.sourceId]);
+  if (sourceIds.length > 0) fd.append('variantSourceIds', JSON.stringify(Object.fromEntries(sourceIds)));
   variants.forEach((v, i) => {
     if (v.imageFile) fd.append(`variantImages[${i}]`, v.imageFile, v.imageFile.name);
   });

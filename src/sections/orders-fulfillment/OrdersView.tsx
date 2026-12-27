@@ -70,6 +70,12 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ orders, summary, isLoadi
   // Em dash stands in for a metric while the summary is still loading.
   const stat = (value?: number) => (value === undefined ? '—' : value.toLocaleString());
 
+  // "All" adds up the per-status counts so it matches them (same 5-minute cache); the lifetime
+  // total is only a fallback, as it's cached for hours.
+  const allOrdersCount = summary?.statusCounts
+    ? Object.values(summary.statusCounts).reduce((sum, n) => sum + n, 0)
+    : (summary?.lifetimeOrders ?? 0);
+
   // Exports a CSV manifest of every order the API returns for the active filter and
   // search — not just the page shown in the view. Fetches all pages (GET /orders is
   // paginated), maps each record, then builds one CSV row per order.
@@ -319,30 +325,52 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ orders, summary, isLoadi
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full lg:w-auto pb-1 lg:pb-0 scrollbar-none">
+          <div className="flex items-center gap-1 overflow-x-auto w-full lg:w-auto pb-1 lg:pb-0 scrollbar-none">
             <button
               type="button"
               onClick={() => onStatusFilterChange('all')}
-              className={`px-3 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
+              className={`px-2 py-1 rounded-md text-[12.5px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                 statusFilter === 'all'
                   ? 'bg-[#dce9ff] dark:bg-blue-900 text-[#004ac6] dark:text-blue-200'
                   : 'text-[#565e74] dark:text-slate-400 hover:bg-[#eff4ff] dark:hover:bg-slate-800'
               }`}
             >
-              {t('all_orders_count', { count: summary?.lifetimeOrders ?? 0 })}
+              {t('orders_filter_all')}
+              {summary && (
+                <span
+                  className={`ml-1 px-1 py-px rounded text-[10.5px] font-bold tabular-nums ${
+                    statusFilter === 'all'
+                      ? 'bg-white/70 dark:bg-blue-950 text-[#004ac6] dark:text-blue-200'
+                      : 'bg-[#eff4ff] dark:bg-slate-800 text-[#565e74] dark:text-slate-400'
+                  }`}
+                >
+                  {allOrdersCount}
+                </span>
+              )}
             </button>
             {ORDER_STATUS_FILTERS.map(({ value, labelKey }) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => onStatusFilterChange(value)}
-                className={`px-3 py-1.5 rounded-lg text-[12.5px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`px-2 py-1 rounded-md text-[12.5px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   statusFilter === value
                     ? 'bg-[#dce9ff] dark:bg-blue-900 text-[#004ac6] dark:text-blue-200'
                     : 'text-[#565e74] dark:text-slate-400 hover:bg-[#eff4ff] dark:hover:bg-slate-800'
                 }`}
               >
                 {t(labelKey)}
+                {summary?.statusCounts && (
+                  <span
+                    className={`ml-1 px-1 py-px rounded text-[10.5px] font-bold tabular-nums ${
+                      statusFilter === value
+                        ? 'bg-white/70 dark:bg-blue-950 text-[#004ac6] dark:text-blue-200'
+                        : 'bg-[#eff4ff] dark:bg-slate-800 text-[#565e74] dark:text-slate-400'
+                    }`}
+                  >
+                    {summary.statusCounts[value] ?? 0}
+                  </span>
+                )}
               </button>
             ))}
           </div>

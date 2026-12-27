@@ -1,6 +1,6 @@
 "use client";
 import { CatalogView } from './aside/CatalogView';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import {
   SCRAPER_CHANNELS,
   MARKUP_RULES
@@ -15,10 +15,15 @@ export default function App() {
   const [markupRules, setMarkupRules] = useState<MarkupRule[]>(MARKUP_RULES);
 
 
-  return <CatalogView
-    channels={channels}
-    markupRules={markupRules}
-    onUpdateRules={setMarkupRules}
-    globalSearch={globalSearch}
-  />
+  // The catalog keeps its page and filters in the URL (useSearchParams), which Next wants inside Suspense.
+  return (
+    <Suspense fallback={null}>
+      <CatalogView
+        channels={channels}
+        markupRules={markupRules}
+        onUpdateRules={setMarkupRules}
+        globalSearch={globalSearch}
+      />
+    </Suspense>
+  );
 }

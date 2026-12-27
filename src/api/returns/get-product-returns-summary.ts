@@ -16,6 +16,8 @@ export interface ProductReturnsSummary {
     createdToday: number;
     /** Initiated returns no driver has been assigned to collect. */
     awaitingPickup: number;
+    /** Still initiated after a driver refused the pickup. */
+    pickupsRefused: number;
   };
   inspection: {
     /** Collected returns waiting to be inspected and completed. */
@@ -42,6 +44,8 @@ export interface ProductReturnsSummary {
     /** Most common return reason code (rr.reason_*) and its share of the returned lines, in percent. */
     topReason: { code: string; share: number } | null;
   };
+  /** Returns per status (every backend status listed, 0 when none), shown on the status filters. */
+  statusCounts?: Record<string, number>;
   generatedAt: string;
 }
 

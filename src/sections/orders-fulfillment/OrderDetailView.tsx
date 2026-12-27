@@ -14,6 +14,8 @@ import { ArrivedConfirmModal, ArrivedDetails } from './ArrivedConfirmModal';
 import { OutForDeliveryConfirmModal, OutForDeliveryDetails } from './OutForDeliveryConfirmModal';
 import { SerialNumbersModal } from './SerialNumbersModal';
 import { TrackingNumbersModal } from './TrackingNumbersModal';
+import { CreateReturnModal } from './CreateReturnModal';
+import { useGetReturnEligibility } from '@/api/order/get-return-eligibility';
 import { TrackingNumberEntry } from '@/api/order/add-tracking-numbers';
 import { useQueryClient } from '@tanstack/react-query';
 import { GET_ORDER_BY_UID_QUERY_KEY } from '@/api/user/get-order';
@@ -125,6 +127,23 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({ order, onUpdat
   const { mutate: markOutForDelivery, isPending: isDispatchingOut } = useMarkOrderOutForDelivery();
 
   const isCancelled = order.rawStatus === 'cancelled';
+  // Delivered orders can get a return opened by an admin, within the same 5-day window as the storefront.
+  const isDelivered = order.rawStatus === 'delivered';
+  const { data: returnEligibility, isLoading: isLoadingEligibility } = useGetReturnEligibility(order.uid, isDelivered);
+  const [isCreateReturnOpen, setIsCreateReturnOpen] = useState(false);
+  const returnWindowEndsStr = returnEligibility?.returnWindowEndsAt
+    ? new Date(returnEligibility.returnWindowEndsAt).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+  const createReturnHint = returnEligibility
+    ? returnEligibility.eligible
+      ? t('admin_return_window_open', { date: returnWindowEndsStr })
+      : t(`admin_return_ineligible_${returnEligibility.reason ?? 'return_window_expired'}`, { date: returnWindowEndsStr })
+    : undefined;
   const currentStepIndex = TRACKING_LIFECYCLE.indexOf(order.rawStatus as (typeof TRACKING_LIFECYCLE)[number]);
   const nextStatus = currentStepIndex >= 0 && currentStepIndex < TRACKING_LIFECYCLE.length - 1
     ? TRACKING_LIFECYCLE[currentStepIndex + 1]
@@ -428,9 +447,30 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({ order, onUpdat
             <span className="text-[12px] text-[#565e74] dark:text-slate-400 mt-1">
               {t('recorded_on', { date: order.dateStr })}
             </span>
+            {isDelivered && createReturnHint && (
+              <span
+                className={`text-[11.5px] mt-0.5 ${
+                  returnEligibility?.eligible ? 'text-[#004ac6] dark:text-blue-300' : 'text-[#565e74] dark:text-slate-400'
+                }`}
+              >
+                {createReturnHint}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 self-start sm:self-auto">
+            {isDelivered && (
+              <button
+                type="button"
+                onClick={() => setIsCreateReturnOpen(true)}
+                disabled={isLoadingEligibility || !returnEligibility?.eligible}
+                title={createReturnHint}
+                className="px-3 py-1.5 rounded-lg bg-[#2563eb] hover:bg-[#004ac6] text-white text-[12.5px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Icon name="assignment_return" className="text-[17px]" />
+                <span>{t('admin_return_btn')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onOpenInvoice(order)}
@@ -864,6 +904,14 @@ export const OrderDetailView: React.FC<OrderDetailViewProps> = ({ order, onUpdat
         onSaved={handleSerialsSaved}
       />
 
+      {returnEligibility && (
+        <CreateReturnModal
+          isOpen={isCreateReturnOpen}
+          onClose={() => setIsCreateReturnOpen(false)}
+          orderUid={order.uid}
+          eligibility={returnEligibility}
+        />
+      )}
       <TrackingNumbersModal
         isOpen={isTrackingOpen}
         onClose={() => setIsTrackingOpen(false)}

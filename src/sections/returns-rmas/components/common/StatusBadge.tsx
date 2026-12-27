@@ -5,7 +5,7 @@ import { STATUS_LABEL_KEYS, getStatusBadgeClass } from '../../shared';
 
 interface StatusBadgeProps {
   status: RmaStatus;
-  /** Show a pulsing dot while the return sits in the inspection bay. */
+  /** Show a pulsing dot while the return sits in the inspection bay (collected). */
   pulse?: boolean;
 }
 
@@ -15,7 +15,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, pulse = false 
     <span
       className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold flex items-center gap-1.5 shrink-0 ${getStatusBadgeClass(status)}`}
     >
-      {pulse && status === 'inspected' && (
+      {pulse && status === 'collected' && (
         <span className="w-1.5 h-1.5 rounded-full bg-[#bc4800] animate-pulse"></span>
       )}
       {t(STATUS_LABEL_KEYS[status])}

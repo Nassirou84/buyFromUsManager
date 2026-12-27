@@ -27,6 +27,8 @@ interface ReturnsFilterBarProps {
   onSearchChange: (value: string) => void;
   refundFilter: RefundFilter;
   onRefundFilterChange: (value: RefundFilter) => void;
+  /** Returns per status, from the summary; no counts are shown until it has loaded. */
+  statusCounts?: Record<string, number>;
 }
 
 // Status segments, search field and refund-type select.
@@ -37,16 +39,21 @@ export const ReturnsFilterBar: React.FC<ReturnsFilterBarProps> = ({
   onSearchChange,
   refundFilter,
   onRefundFilterChange,
+  statusCounts,
 }) => {
   const { t } = useLocales();
+  const countFor = (key: StatusTab): number =>
+    key === 'All'
+      ? Object.values(statusCounts ?? {}).reduce((sum, n) => sum + n, 0)
+      : (statusCounts?.[key] ?? 0);
 
   return (
     <div className={`${CARD} p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4`}>
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0">
         {STATUS_TABS.map(({ key, labelKey }) => {
           const isActive = activeTab === key;
-          const isInspection = key === 'inspected';
-          const isRejected = key === 'rejected';
+          // Collected returns are the ones waiting for inspection.
+          const isInspection = key === 'collected';
           return (
             <button
               key={key}
@@ -55,8 +62,6 @@ export const ReturnsFilterBar: React.FC<ReturnsFilterBarProps> = ({
                 isActive
                   ? isInspection
                     ? 'bg-[#bc4800] text-white'
-                    : isRejected
-                    ? 'bg-[#ba1a1a] text-white'
                     : 'bg-[#2563eb] text-white'
                   : `bg-[#eff4ff] dark:bg-slate-800 hover:bg-[#e5eeff] dark:hover:bg-slate-700 ${
                       isInspection ? 'text-[#bc4800]' : 'text-[#0b1c30] dark:text-slate-200'
@@ -66,6 +71,16 @@ export const ReturnsFilterBar: React.FC<ReturnsFilterBarProps> = ({
             >
               {isInspection && <span className="w-1.5 h-1.5 rounded-full bg-[#bc4800]"></span>}
               <span>{t(labelKey)}</span>
+              {statusCounts && (
+                <span
+                  data-testid={`status-count-${key}`}
+                  className={`px-1.5 py-0.5 rounded text-[10.5px] font-bold tabular-nums ${
+                    isActive ? 'bg-white/25 text-white' : 'bg-white dark:bg-slate-900 text-[#565e74] dark:text-slate-400'
+                  }`}
+                >
+                  {countFor(key)}
+                </span>
+              )}
             </button>
           );
         })}

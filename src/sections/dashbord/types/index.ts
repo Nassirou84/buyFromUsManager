@@ -12,6 +12,8 @@ export interface ProductVariant {
   // Original source price from the scrape/AI result; used as the base for price
   // recalculation so it stays idempotent regardless of the current `price`.
   sourcePrice?: number;
+  // The source's own id for the variant (an Amazon ASIN), so a later scrape finds it after a rename.
+  sourceId?: string;
   // Uploaded file posted to the api; `image` is only its local preview URL.
   imageFile?: File;
 }

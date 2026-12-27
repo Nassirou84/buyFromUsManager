@@ -11,6 +11,11 @@ import { useAddReturnNote } from '@/api/returns/add-return-note';
 import { useApproveReturnItem } from '@/api/returns/approve-return-item';
 import { useRejectReturnItem } from '@/api/returns/reject-return-item';
 import { getCompleteReturnErrorCode, useCompleteProductReturn } from '@/api/returns/complete-product-return';
+import {
+  getCollectAtFacilityErrorCode,
+  useCollectAtFacility,
+  type CollectAtFacilityItem,
+} from '@/api/returns/collect-at-facility';
 import { getSendBackErrorCode, useSendBackReturnItem } from '@/api/returns/send-back-return-item';
 import { getRetryRefundErrorCode, useRetryRefund } from '@/api/refunds/retry-refund';
 import {
@@ -33,12 +38,14 @@ import {
 import {
   CONDITIONS,
   ReturnDetailHeader,
+  ReturnDriverReportCard,
   ReturnItemsCard,
   ReturnLedgerCard,
   ReturnOrderCard,
   ReturnReconcileDialog,
   ReturnRefundCard,
   ReturnSendBackDialog,
+  ReturnCollectItemsDialog,
   ReturnSlipModal,
   type ManualResolution,
   ReturnSummaryCard,
@@ -66,6 +73,9 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   const { mutate: approveItem, isPending: isApproving, variables: approvingVars } = useApproveReturnItem();
   const { mutate: rejectItem, isPending: isRejecting, variables: rejectingVars } = useRejectReturnItem();
   const { mutate: completeReturn, isPending: isCompleting } = useCompleteProductReturn();
+  const { mutate: collectItems, isPending: isCollecting } = useCollectAtFacility();
+  // The "collect items" check for a return the customer brought to the facility.
+  const [isCollectOpen, setIsCollectOpen] = useState(false);
   const { mutate: sendBackItem, isPending: isSendingBack, variables: sendingBackVars } = useSendBackReturnItem();
   // Rejected line open in the send-back driver picker.
   const [sendBackItemId, setSendBackItemId] = useState<number | null>(null);
@@ -213,11 +223,11 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   // the backend accepted it: the return is reloaded to show the redelivery. On error the
   // dialog stays open so the admin can pick another driver, unless the item can no
   // longer be sent back (e.g. already sent back from another session).
-  const handleSendBack = (driverId: number): void => {
+  const handleSendBack = (driverId: number, redeliveryDate: string): void => {
     if (!sendBackLine || sendBackLine.itemId === undefined) return;
     const title = sendBackLine.title || t('rma_item_untitled');
     sendBackItem(
-      { itemId: sendBackLine.itemId, driverId },
+      { itemId: sendBackLine.itemId, driverId, redeliveryDate },
       {
         onSuccess: () => {
           setSendBackItemId(null);
@@ -235,6 +245,33 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
       },
     );
   };
+
+  // The customer brought the parcel in: once every item's serial number matched (checked
+  // again by the backend), the return is marked collected and follows the usual inspection.
+  // On error the dialog stays open so the admin can fix a number and retry.
+  const handleCollectItems = (items: CollectAtFacilityItem[]): void => {
+    collectItems(
+      { uid: rma.id, items },
+      {
+        onSuccess: ({ productReturn }) => {
+          updateRma((prev) => (productReturn ? mapApiProductReturn(productReturn) : { ...prev, status: 'collected' }));
+          setIsCollectOpen(false);
+          void queryClient.invalidateQueries({ queryKey: [GET_PRODUCT_RETURN_BY_UID_QUERY_KEY, rma.id] });
+          void queryClient.invalidateQueries({ queryKey: [GET_PRODUCT_RETURNS_QUERY_KEY] });
+          toast.success(t('rma_toast_collected_at_facility', { id: rma.id }));
+        },
+        onError: (error) => {
+          const code = getCollectAtFacilityErrorCode(error);
+          if (code === 'return_cannot_be_marked_collected') {
+            setIsCollectOpen(false);
+            void reloadReturn();
+          }
+          toast.error(t(code ? `rma_collect_items_error_${code}` : 'rma_collect_items_error'));
+        },
+      },
+    );
+  };
+  const hasPendingPickup = rma.collectionReports.some((r) => r.outcome === 'scheduled' || r.outcome === 'in_progress');
 
   // Complete the return and close the case (after the admin confirmed in the dialog).
   // Only applied once the backend accepted it, using the return it sends back. On
@@ -338,8 +375,10 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
         rma={rma}
         onBack={onBack}
         onPrintSlips={() => setSlipLineIndexes(rma.lines.map((_, idx) => idx))}
+        onCollectItems={rma.status === 'initiated' ? () => setIsCollectOpen(true) : undefined}
       />
       <ReturnSummaryCard rma={rma} />
+      <ReturnDriverReportCard rma={rma} />
       {rma.order && <ReturnOrderCard order={rma.order} customerEmail={rma.customerEmail} />}
       <ReturnItemsCard
         rma={rma}
@@ -378,6 +417,14 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
         isSending={isSendingBack}
         onOpenChange={(open) => !open && setSendBackItemId(null)}
         onConfirm={handleSendBack}
+      />
+      <ReturnCollectItemsDialog
+        isOpen={isCollectOpen}
+        lines={rma.lines}
+        isCollecting={isCollecting}
+        hasPendingPickup={hasPendingPickup}
+        onOpenChange={setIsCollectOpen}
+        onConfirm={handleCollectItems}
       />
       <ReturnSlipModal
         rma={rma}

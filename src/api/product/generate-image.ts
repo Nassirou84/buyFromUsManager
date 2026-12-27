@@ -4,11 +4,11 @@ export const IMAGE_ASPECT_RATIOS = ['1:1', '3:4', '4:3', '9:16', '16:9'] as cons
 export type ImageAspectRatio = (typeof IMAGE_ASPECT_RATIOS)[number];
 
 /** Showcase shot types; the backend holds the art direction of each (MetaAiService::IMAGE_STYLES). */
-export const IMAGE_STYLES = ['worn', 'specs', 'lifestyle', 'studio', 'detail'] as const;
+export const IMAGE_STYLES = ['worn', 'specs', 'lifestyle', 'studio', 'detail', 'back', 'side', 'ports'] as const;
 export type ImageStyle = (typeof IMAGE_STYLES)[number];
 
-/** `polish` cleans the source photo into the main image; `showcase` stages the product in a new shot. */
-export type ImageMode = 'polish' | 'showcase';
+/** `quick` is a basic clean-up by the server, without AI; `polish` cleans the source photo into the main image; `showcase` stages the product in a new shot. */
+export type ImageMode = 'polish' | 'quick' | 'showcase';
 
 export interface GenerateProductImageVars {
   mode: ImageMode;

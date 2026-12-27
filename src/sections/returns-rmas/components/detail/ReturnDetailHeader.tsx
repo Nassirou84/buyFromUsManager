@@ -13,10 +13,17 @@ interface ReturnDetailHeaderProps {
   onBack: () => void;
   /** Open the return slips for every item. */
   onPrintSlips: () => void;
+  /** Opens the "collect items" check, for a return the customer brought to the facility. Hidden when absent. */
+  onCollectItems?: () => void;
 }
 
 // Page header with back navigation, return id, status and quick actions.
-export const ReturnDetailHeader: React.FC<ReturnDetailHeaderProps> = ({ rma, onBack, onPrintSlips }) => {
+export const ReturnDetailHeader: React.FC<ReturnDetailHeaderProps> = ({
+  rma,
+  onBack,
+  onPrintSlips,
+  onCollectItems,
+}) => {
   const { t } = useLocales();
 
   return (
@@ -36,6 +43,16 @@ export const ReturnDetailHeader: React.FC<ReturnDetailHeaderProps> = ({ rma, onB
         </div>
       </div>
       <div className="flex items-center gap-1 shrink-0">
+        {onCollectItems && (
+          <button
+            type="button"
+            onClick={onCollectItems}
+            className="flex items-center gap-1.5 mr-2 px-3 py-2 bg-[#2563eb] hover:bg-[#004ac6] text-white text-[13px] rounded-lg shadow-sm transition-colors font-semibold"
+          >
+            <Icon name="inventory" className="text-[18px]" />
+            {t('rma_collect_items_btn')}
+          </button>
+        )}
         <button
           onClick={onPrintSlips}
           disabled={rma.lines.length === 0}

@@ -26,17 +26,15 @@ export const SubcategoryRow: React.FC<SubcategoryRowProps> = ({
 }) => {
   const { t } = useLocales();
 
-  const [editingMarkup, setEditingMarkup] = React.useState(sub.markup ?? 42);
   const [editingDescription, setEditingDescription] = React.useState(sub.description ?? '');
   const [editingName, setEditingName] = React.useState(sub.title ?? '');
   const [editingKeywords, setEditingKeywords] = React.useState<string[]>(sub.keywords ?? []);
 
   const handleEdit = () => {
-    if (editingName && editingMarkup && editingDescription) {
+    if (editingName && editingDescription) {
       onSaveEdit({
         title: editingName,
         description: editingDescription,
-        markup: editingMarkup,
         keywords: editingKeywords,
       });
     }
@@ -66,15 +64,6 @@ export const SubcategoryRow: React.FC<SubcategoryRowProps> = ({
                   type="text"
                   value={editingName}
                   onChange={(e) => setEditingName(e.target.value)}
-                  className="h-8 px-2 bg-white dark:bg-slate-800 border border-[#004ac6] rounded text-[13px] font-bold text-[#0b1c30] dark:text-white"
-                />
-                <Input
-                  type="number"
-                  min="20"
-                  max="85"
-                  label={t('markupPercentLabel')}
-                  value={editingMarkup}
-                  onChange={(e) => setEditingMarkup(Number(e.target.value))}
                   className="h-8 px-2 bg-white dark:bg-slate-800 border border-[#004ac6] rounded text-[13px] font-bold text-[#0b1c30] dark:text-white"
                 />
               </div>
@@ -118,12 +107,8 @@ export const SubcategoryRow: React.FC<SubcategoryRowProps> = ({
           )}
 
           <div className="flex flex-wrap items-center gap-2 mt-1 text-[11.5px] text-[#565e74] dark:text-slate-400">
-            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-              {t('marginOnSales', { markup: legacy.markup })}
-            </span>
             {(sub.keywords?.length ?? 0) > 0 && (
               <>
-                <span className="text-slate-300 dark:text-slate-600">•</span>
                 <span className="text-slate-400 text-[10.5px]" title={sub.keywords?.join(', ')}>
                   {t('subcategory_keywords_summary', { count: sub.keywords?.length, keywords: sub.keywords?.slice(0, 3).join(', ') })}
                 </span>

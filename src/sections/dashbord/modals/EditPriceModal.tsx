@@ -6,13 +6,18 @@ import { getCoverPhotoUrl } from '@/utils/cover-photo';
 import scrapeProductUrl from '@/api/product/scrape-product-url';
 import { calculateRetailPrice } from '@/utils/flot-pricing';
 import { PricingBreakdown } from '@/sections/dashbord/components/common/PricingBreakdown';
+import type { VariantPriceUpdate } from '@/api/product/update-price';
+import { EditPriceVariants, withSourcePrice, type VariantPriceRow } from './EditPriceVariants';
 
 interface EditPriceModalProps {
   product: Product | null;
   isOpen: boolean;
   onClose: () => void;
-  /** newSourceCost is only given when the source cost was changed (typed or scraped). */
-  onSave: (id: string, newRetailPrice: number, newSourceCost?: number) => void;
+  /**
+   * newSourceCost is only given when the source cost was changed (typed or scraped), and variants only when some
+   * variant's price or source cost was.
+   */
+  onSave: (id: string, newRetailPrice: number, newSourceCost?: number, variants?: VariantPriceUpdate[]) => void;
 }
 
 const roundCents = (value: number): number => Math.round(value * 100) / 100;
@@ -21,6 +26,39 @@ const roundCents = (value: number): number => Math.round(value * 100) / 100;
 const scrapedPrice = (data: unknown): number | null => {
   const price = Number((data as { usdPrice?: unknown } | null)?.usdPrice);
   return Number.isFinite(price) && price > 0 ? roundCents(price) : null;
+};
+
+// Ids match the ones the full edit gives to variants saved without one.
+const variantRows = (product: Product | null): VariantPriceRow[] =>
+  (product?.variants ?? []).map((v, i) => {
+    const id = String(v.id ?? `variant-${product?.id}-${i}`);
+    return {
+      id,
+      title: String(v.title ?? v.name ?? ''),
+      price: Number(v.price ?? 0),
+      sourcePrice: product?.variantSourcePrices?.[id] ?? Number.NaN,
+      sourceId: product?.variantSourceIds?.[id],
+    };
+  });
+
+interface ScrapedVariant {
+  title: string;
+  sourceId?: string;
+  /** null when the source gives the variant no price of its own. */
+  price: number | null;
+}
+
+const scrapedVariants = (data: unknown): ScrapedVariant[] => {
+  const variants = (data as { variants?: unknown } | null)?.variants;
+  if (!Array.isArray(variants)) return [];
+  return variants.map((v: { title?: unknown; name?: unknown; asin?: unknown; price?: unknown } | null) => {
+    const price = Number(v?.price);
+    return {
+      title: String(v?.title ?? v?.name ?? '').trim().toLowerCase(),
+      ...(typeof v?.asin === 'string' && v.asin ? { sourceId: v.asin } : {}),
+      price: Number.isFinite(price) && price > 0 ? roundCents(price) : null,
+    };
+  });
 };
 
 export const EditPriceModal: React.FC<EditPriceModalProps> = ({
@@ -35,6 +73,7 @@ export const EditPriceModal: React.FC<EditPriceModalProps> = ({
   // Source cost (usdPrice): editable, or filled from a fresh scrape of the source listing.
   const [sourceCost, setSourceCost] = useState<number>(product?.usdPrice ?? Number.NaN);
   const [isScraping, setIsScraping] = useState(false);
+  const [rows, setRows] = useState<VariantPriceRow[]>(() => variantRows(product));
   const [scrapeMessage, setScrapeMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   // A scrape can outlive the modal; its result is then dropped.
   const mounted = useRef(true);
@@ -70,20 +109,60 @@ export const EditPriceModal: React.FC<EditPriceModalProps> = ({
     if (nextPricing) setRetailPrice(nextPricing.retail);
   };
 
+  const changedVariants = (): VariantPriceUpdate[] => {
+    const before = new Map(variantRows(product).map((r) => [r.id, r]));
+    return rows
+      .filter((r) => {
+        const old = before.get(r.id);
+        return old && (r.price !== old.price || r.sourceId !== old.sourceId || (r.sourcePrice > 0 && r.sourcePrice !== old.sourcePrice));
+      })
+      .map(({ id, title, price, sourcePrice, sourceId }) => ({
+        id,
+        title,
+        price,
+        ...(sourcePrice > 0 ? { sourcePrice } : {}),
+        ...(sourceId ? { sourceId } : {}),
+      }));
+  };
+
   const handleScrape = async (): Promise<void> => {
     if (!product.scrappingUrl || isScraping) return;
     setIsScraping(true);
     setScrapeMessage(null);
     try {
-      const price = scrapedPrice(await scrapeProductUrl(product.scrappingUrl));
+      const data = await scrapeProductUrl(product.scrappingUrl);
       if (!mounted.current) return;
+      const price = scrapedPrice(data);
+      // Variants are matched on the source's id, else by title. As when adding a product, one the source gives no
+      // price of its own costs the product's price. When the source prices no variant at all, that holds for every
+      // one, matched or not. Otherwise an unmatched variant keeps its cost: another's price could be quite different.
+      const scraped = scrapedVariants(data);
+      const onePriceForAll = scraped.every((v) => v.price === null);
+      const matchOf = (row: VariantPriceRow): ScrapedVariant | undefined =>
+        scraped.find((v) => row.sourceId !== undefined && v.sourceId === row.sourceId) ??
+        scraped.find((v) => v.title !== '' && v.title === row.title.trim().toLowerCase());
+      const costFor = (row: VariantPriceRow): number | null => {
+        const match = matchOf(row);
+        if (match) return match.price ?? price;
+        return onePriceForAll ? price : null;
+      };
+      const found = rows.filter((r) => costFor(r) !== null).length;
+      setRows((current) =>
+        current.map((r) => {
+          const sourceId = matchOf(r)?.sourceId ?? r.sourceId;
+          const cost = costFor(r);
+          const next = sourceId ? { ...r, sourceId } : r;
+          return cost === null ? next : withSourcePrice(next, cost);
+        }),
+      );
+      const variantsText = rows.length > 0 ? ` ${t('scrape_variants_found', { found, total: rows.length })}` : '';
       if (price === null) {
-        setScrapeMessage({ tone: 'error', text: t('scrape_price_not_found') });
+        setScrapeMessage({ tone: 'error', text: `${t('scrape_price_not_found')}${variantsText}` });
       } else {
         changeSourceCost(price);
         setScrapeMessage({
           tone: 'ok',
-          text: t('scrape_price_found', { value: price.toFixed(2), previous: product.usdPrice?.toFixed(2) ?? '—' }),
+          text: `${t('scrape_price_found', { value: price.toFixed(2), previous: product.usdPrice?.toFixed(2) ?? '—' })}${variantsText}`,
         });
       }
     } catch {
@@ -95,12 +174,15 @@ export const EditPriceModal: React.FC<EditPriceModalProps> = ({
 
   const handleSave = (): void => {
     if (!product || !product.uid || !sourceCostIsValid || isScraping) return;
-    onSave(product.uid, retailPrice, sourceCostChanged ? sourceCost : undefined);
+    const variants = changedVariants();
+    const newSourceCost = sourceCostChanged ? sourceCost : undefined;
+    if (variants.length > 0) onSave(product.uid, retailPrice, newSourceCost, variants);
+    else onSave(product.uid, retailPrice, newSourceCost);
   };
 
   return (
     <div onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-[#131b2e] rounded-xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white dark:bg-[#131b2e] rounded-xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-[#eff4ff] text-[#004ac6] flex items-center justify-center">
@@ -219,6 +301,8 @@ export const EditPriceModal: React.FC<EditPriceModalProps> = ({
             </span>
           </div>
         </div>
+
+        {rows.length > 0 && <EditPriceVariants rows={rows} disabled={isScraping} onChange={setRows} />}
 
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <button

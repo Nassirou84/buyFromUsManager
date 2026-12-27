@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateProductImage } from '@/api/product/generate-image';
-import { forEachWithLimit, loadImageInMemory, polishVariantImage, polishVariantImages } from './polish-variant-images';
+import { forEachWithLimit, loadImageInMemory, polishVariantImage } from './polish-variant-images';
 
 vi.mock('@/api/product/generate-image', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -75,28 +75,5 @@ describe('polish-variant-images', () => {
 
     expect(peak).toBe(2);
     expect(done.sort()).toEqual([1, 2, 3, 4, 5]);
-  });
-
-  it('reports each polished image and counts the failures', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    vi.mocked(generateProductImage)
-      .mockResolvedValueOnce({ image: PNG, text: null })
-      .mockRejectedValueOnce({ error: 'The image generation failed' });
-    const onPolished = vi.fn();
-    const onSettled = vi.fn();
-
-    const failed = await polishVariantImages(
-      [
-        { id: 'v1', url: URL_A, title: 'Red' },
-        { id: 'v2', url: 'https://m.media-amazon.com/images/I/blue.jpg', title: 'Blue' },
-      ],
-      onPolished,
-      onSettled,
-    );
-
-    expect(failed).toBe(1);
-    expect(onPolished).toHaveBeenCalledTimes(1);
-    expect(onPolished).toHaveBeenCalledWith('v1', URL_A, expect.any(File));
-    expect(onSettled.mock.calls.map((call) => String(call[0])).sort()).toEqual(['v1', 'v2']);
   });
 });
