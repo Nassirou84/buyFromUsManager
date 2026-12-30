@@ -2322,6 +2322,8 @@
   "image_gen_main_label": "Main image",
   "image_gen_polish_main": "Polish the main image",
   "image_gen_polish_main_hint": "Makes a cleaner, higher-resolution copy of the source photo that replaces it. The showcase shots are then made from that copy.",
+  "image_gen_edit_wallpaper": "Edit wallpaper",
+  "image_gen_edit_wallpaper_hint": "For a laptop: shows its system's default wallpaper (a well-known game on a gaming laptop) and removes the stickers except the processor and graphics card ones, adding those when missing.",
   "image_gen_polishing": "Polishing the photo...",
   "image_gen_waiting": "Waiting for the main image...",
   "image_gen_slot_error": "This image could not be generated.",
