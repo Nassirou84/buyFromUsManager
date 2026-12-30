@@ -35,6 +35,11 @@ export interface GenerateProductImageVars {
   /** "Name: value" lines: callouts on specs displays, facts for precision on other shots. */
   specs?: string[];
   instructions?: string;
+  /**
+   * Polish only: a laptop's screen gets its system's default wallpaper (a well-known game on a gaming laptop), and
+   * its stickers are cleaned up to the processor and graphics card ones, added when missing for a chip named in `specs`.
+   */
+  editWallpaper?: boolean;
 }
 
 export interface GeneratedImage {
@@ -70,6 +75,7 @@ export const generateProductImage = async ({
   features = [],
   specs = [],
   instructions,
+  editWallpaper,
 }: GenerateProductImageVars): Promise<GenerateProductImageResponse> => {
   const fd = new FormData();
   fd.append('mode', mode);
@@ -89,6 +95,7 @@ export const generateProductImage = async ({
   features.forEach((feature) => fd.append('features[]', feature));
   specs.forEach((spec) => fd.append('specs[]', spec));
   if (instructions) fd.append('instructions', instructions);
+  if (editWallpaper) fd.append('editWallpaper', '1');
 
   const response = await axios.post<GenerateProductImageResponse>('/meta-ai/generate-image', fd);
   return response.data;

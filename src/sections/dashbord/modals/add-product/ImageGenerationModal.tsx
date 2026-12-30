@@ -134,6 +134,8 @@ export const ImageGenerationModal: React.FC<ImageGenerationModalProps> = ({
   const [typedInstructions, setInstructions] = useState<string | null>(null);
   // Off until the admin confirms it: polishing replaces the source photo with an AI-made copy.
   const [polishMain, setPolishMain] = useState(false);
+  // On top of polishing: a laptop gets a new screen wallpaper and only its chip stickers.
+  const [editWallpaper, setEditWallpaper] = useState(false);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
   // Bumped by "start over" so late answers from an abandoned run are ignored.
@@ -220,6 +222,7 @@ export const ImageGenerationModal: React.FC<ImageGenerationModalProps> = ({
       .map((d) => `${d.name.trim()}: ${d.value.trim()}`),
     // Instructions describe the new shots only: the main image is just the source photo polished.
     instructions: slot.kind === 'main' ? undefined : shotInstructions(slot),
+    editWallpaper: slot.kind === 'main' && editWallpaper ? true : undefined,
   });
 
   const sourceOf = (image: ProductImage): GenerateProductImageVars['source'] =>
@@ -477,18 +480,34 @@ export const ImageGenerationModal: React.FC<ImageGenerationModalProps> = ({
         </div>
       </div>
 
-      <label className="flex items-start gap-2 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={polishMain}
-          onChange={(e) => setPolishMain(e.target.checked)}
-          className="mt-0.5 accent-[#004ac6]"
-        />
-        <span className="flex flex-col gap-0.5">
-          <span className={SECTION_LABEL_CLASS}>{t('image_gen_polish_main')}</span>
-          <span className="text-[11.5px] text-[#565e74] dark:text-slate-400">{t('image_gen_polish_main_hint')}</span>
-        </span>
-      </label>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={polishMain}
+            onChange={(e) => setPolishMain(e.target.checked)}
+            className="mt-0.5 accent-[#004ac6]"
+          />
+          <span className="flex flex-col gap-0.5">
+            <span className={SECTION_LABEL_CLASS}>{t('image_gen_polish_main')}</span>
+            <span className="text-[11.5px] text-[#565e74] dark:text-slate-400">{t('image_gen_polish_main_hint')}</span>
+          </span>
+        </label>
+        {/* Only applies on top of the polish, so it is off and locked while polishing is. */}
+        <label className={`flex items-start gap-2 ${polishMain ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}>
+          <input
+            type="checkbox"
+            checked={polishMain && editWallpaper}
+            disabled={!polishMain}
+            onChange={(e) => setEditWallpaper(e.target.checked)}
+            className="mt-0.5 accent-[#004ac6]"
+          />
+          <span className="flex flex-col gap-0.5">
+            <span className={SECTION_LABEL_CLASS}>{t('image_gen_edit_wallpaper')}</span>
+            <span className="text-[11.5px] text-[#565e74] dark:text-slate-400">{t('image_gen_edit_wallpaper_hint')}</span>
+          </span>
+        </label>
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="image-gen-subcategory" className={SECTION_LABEL_CLASS}>

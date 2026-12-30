@@ -168,6 +168,32 @@ describe('ImageGenerationModal', () => {
     expect(result.showcase).toHaveLength(2);
   });
 
+  it('edits the wallpaper only on top of the polish, and only for the main image', async () => {
+    renderPanel({ polishMain: false });
+    const wallpaper = screen.getByRole('checkbox', { name: /image_gen_edit_wallpaper/ });
+    expect(wallpaper).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_polish_main/ }));
+    expect(wallpaper).toBeEnabled();
+    expect(wallpaper).not.toBeChecked();
+    fireEvent.click(wallpaper);
+    fireEvent.click(screen.getByRole('radio', { name: '1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:2' }));
+
+    expect(calls[0].vars).toMatchObject({ mode: 'polish', editWallpaper: true });
+    await settle(0, 'ok');
+    expect(calls[1].vars.mode).toBe('showcase');
+    expect(calls[1].vars.editWallpaper).toBeUndefined();
+  });
+
+  it('unticking the polish turns the wallpaper edit off', () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_edit_wallpaper/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_polish_main/ }));
+
+    expect(screen.getByRole('checkbox', { name: /image_gen_edit_wallpaper/ })).not.toBeChecked();
+  });
+
   it('sends the product details already filled in, so the AI generates the exact product', () => {
     renderPanel({
       productBrand: ' Nike ',
