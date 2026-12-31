@@ -2330,7 +2330,7 @@
   "image_gen_polish_main": "Retoucher l'image principale",
   "image_gen_polish_main_hint": "Crée une copie plus nette et en meilleure résolution de la photo source, qui la remplace. Les photos de présentation sont ensuite faites à partir de cette copie.",
   "image_gen_edit_wallpaper": "Modifier le fond d'écran",
-  "image_gen_edit_wallpaper_hint": "Pour un ordinateur portable : affiche le fond d'écran par défaut du système (un jeu connu sur un PC gamer) et retire les autocollants sauf ceux du processeur et de la carte graphique, ajoutés s'ils manquent.",
+  "image_gen_edit_wallpaper_hint": "Ordinateurs portables uniquement : retire tout le texte et les autocollants sauf ceux du processeur et de la carte graphique (ajoutés s'ils manquent, seulement pour les puces indiquées dans les caractéristiques), et affiche le fond d'écran par défaut du système (un jeu connu sur un PC gamer).",
   "image_gen_polishing": "Retouche de la photo...",
   "image_gen_waiting": "En attente de l'image principale...",
   "image_gen_slot_error": "Cette image n'a pas pu être générée.",

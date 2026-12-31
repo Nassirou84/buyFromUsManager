@@ -14,7 +14,7 @@ import { ProductAddedFollowUp, isAutomobileCategory, type ProductAddedFollowUpPr
 import { MARKETPLACE_LABELS, SIZE_TYPES, SizeType, STEP_ORDER, Step } from './constants';
 import { ExtrasStep } from './ExtrasStep';
 import { HelperMenu } from './HelperMenu';
-import { ImageGenerationModal, type GeneratedImagesResult } from './ImageGenerationModal';
+import { ImageGenerationModal, withGeneratedImages, type GeneratedImagesResult } from './ImageGenerationModal';
 import { useImagePolish } from './use-image-polish';
 import { ReviewStep } from './ReviewStep';
 import { SourceStep } from './SourceStep';
@@ -25,48 +25,15 @@ import { toast } from 'sonner';
 import generateProductContent from '@/api/product/generate-product-content';
 import generateProductFromTitle from '@/api/product/generate-product-from-title';
 import { ProductVariant } from '../../types';
+import { buildAiContentPayload, mergeAiVariants, variantRetail } from './ai-content';
 import { asinFromAmazonUrl } from '@/utils/amazon-asin';
 
-// `sourceIndex`: position, in the variants sent to the AI, of the variant this one was kept from.
-type AiVariant = { title?: string; name?: string; price?: number; image?: string; sourceIndex?: number };
-
-// AI generation refreshes variant content (titles) but must not clobber the price or
-// image the user already set, and the image coming back from the AI is ignored. Keep
-// each existing variant's price and image, matched by `sourceIndex` (the AI may drop or
-// merge variants, so positions shift), else by title then position, falling back to the
-// AI/usd price for genuinely new variants.
-/** A variant's retail price from its source price with the Flot pricing method (the price as is when unusable). */
 // Some scrapes carry the seller's product id (Amazon ASIN); it pre-fills the Seller ASIN field.
 // Otherwise it is read from the scraped link when that is an Amazon product page.
 const scrapedAsin = (data: object, link: string): string => {
   const asin = (data as { asin?: unknown }).asin;
   return (typeof asin === 'string' && asin.trim()) || asinFromAmazonUrl(link);
 };
-const variantRetail = (sourcePrice: number): number => calculateRetailPrice(sourcePrice)?.retail ?? sourcePrice;
-
-const mergeAiVariants = (
-  generated: AiVariant[],
-  existing: ProductVariant[],
-  fallbackPrice: number,
-): ProductVariant[] =>
-  generated.map((v, i) => {
-    const title = String(v.title ?? v.name ?? '');
-    const prior =
-      typeof v.sourceIndex === 'number'
-        ? existing[v.sourceIndex]
-        : existing.find((e) => e.title && e.title.trim().toLowerCase() === title.trim().toLowerCase()) ??
-          existing[i];
-    return {
-      id: `variant-${Date.now()}-${i}`,
-      title,
-      price: prior ? prior.price : variantRetail(Number(v.price ?? fallbackPrice ?? 0)),
-      // Keep the original scraped source price so recalculation stays idempotent.
-      sourcePrice: prior?.sourcePrice ?? Number(v.price ?? fallbackPrice ?? 0),
-      ...(prior?.sourceId ? { sourceId: prior.sourceId } : {}),
-      image: prior?.image ?? '',
-      ...(prior?.imageFile ? { imageFile: prior.imageFile } : {}),
-    };
-  });
 
 const MARKETPLACES = Object.keys(MARKETPLACE_LABELS) as Marketplace[];
 const toMarketplace = (seller?: string): Marketplace =>
@@ -107,7 +74,7 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
   // The product just published, for the related-products / compatible-vehicles follow-up.
   const [imageGenOpen, setImageGenOpen] = useState(false);
   // Product photos and variant images are polished by the AI only when the admin asks (per picture or all).
-  const imagePolish = useImagePolish(setField, values.variants);
+  const imagePolish = useImagePolish(setField, values.variants, values);
   const [addedProduct, setAddedProduct] = useState<ProductAddedFollowUpProps['product']>(null);
   const { data: categories } = useGetCategories();
 
@@ -270,27 +237,7 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
       setAiLoading(true);
       // Send the current edited state (not the raw scrape) so edits made in the review
       // step are not lost. Scrape-only metadata (asin, urls, ids…) is carried through.
-      const payload = {
-        ...dataFromScrape,
-        title: values.title,
-        brand: values.brand,
-        description: values.description,
-        seller: values.seller,
-        productCondition: values.productCondition,
-        usdPrice: values.usdPrice,
-        returnPolicy: values.returnPolicy,
-        customerSays: values.customerSays,
-        overallRating: values.overallRating,
-        overallRatingsCounts: values.overallRatingsCounts,
-        details: values.details.map((d) => ({ type: d.name, value: d.value })),
-        features: values.features,
-        // `image` tells the AI which variants carry a picture, so merging sizes keeps them.
-        variants: values.variants.map((v) => ({
-          title: v.title,
-          price: v.price,
-          ...(v.image || v.imageFile ? { image: v.imageFile ? `upload:${v.id}` : v.image } : {}),
-        })),
-      };
+      const payload = buildAiContentPayload(values, dataFromScrape);
       generateProductContent(payload)
         .then((data) => {
 
@@ -315,11 +262,7 @@ export const AddProductView: React.FC<AddProductViewProps> = ({ initialMode = 's
     }
   };
 
-  // The polished photo takes the place of the one it was made from, as the cover; showcase shots go after.
-  const applyGeneratedImages = ({ main, showcase, replaceUrl }: GeneratedImagesResult): void => {
-    const rest = values.images.filter((img) => img.url !== replaceUrl);
-    setField('images', main ? [main, ...rest, ...showcase] : [...rest, ...showcase]);
-  };
+  const applyGeneratedImages = (result: GeneratedImagesResult): void => setField('images', withGeneratedImages(values.images, result));
 
   return (
     <div className="flex flex-col gap-5">

@@ -4,16 +4,26 @@ import type { ProductVariant } from '../../types';
 import type { ProductFormValues, ProductImage } from './use-product-form';
 import { useImagePolish } from './use-image-polish';
 import type * as PolishModule from './polish-variant-images';
+import type { PolishContext } from './polish-context';
 
 vi.mock('@/locales/use-locales', () => ({ default: () => ({ t: (key: string) => key }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/api/categories/get-all-categories', () => ({
+  useGetCategories: () => ({
+    data: [
+      { id: 1, title: 'Ordinateur', subcategories: [{ id: 11, title: 'PC & Ultrabooks' }, { id: 12, title: 'Écrans & Moniteurs' }] },
+      { id: 2, title: 'Mode', subcategories: [{ id: 21, title: 'Chaussures' }] },
+    ],
+  }),
+}));
 
-const polishUploadedImage = vi.fn<(file: File, title: string) => Promise<File>>();
-const polishVariantImage = vi.fn<(url: string, title: string) => Promise<File>>();
+type PolishFn<T> = (source: T, title: string, quick?: boolean, context?: PolishContext) => Promise<File>;
+const polishUploadedImage = vi.fn<PolishFn<File>>();
+const polishVariantImage = vi.fn<PolishFn<string>>();
 vi.mock('./polish-variant-images', async (importOriginal) => ({
   ...(await importOriginal<typeof PolishModule>()),
-  polishUploadedImage: (file: File, title: string) => polishUploadedImage(file, title),
-  polishVariantImage: (url: string, title: string) => polishVariantImage(url, title),
+  polishUploadedImage: (...args: Parameters<PolishFn<File>>) => polishUploadedImage(...args),
+  polishVariantImage: (...args: Parameters<PolishFn<string>>) => polishVariantImage(...args),
 }));
 
 const png = (name: string): File => new File(['x'], name, { type: 'image/png' });
@@ -41,6 +51,79 @@ beforeEach(() => {
 });
 
 describe('useImagePolish', () => {
+  it('sends the product details like the image helper, and the laptop edit for a laptop subcategory', async () => {
+    const scraped = { url: 'https://cdn/laptop.jpg' };
+    const { setField } = makeForm([scraped], []);
+    polishVariantImage.mockResolvedValue(png('a.png'));
+    const product = {
+      brand: 'MSI',
+      category: 1,
+      subCategory: 11,
+      features: ['RGB keyboard'],
+      details: [{ name: 'Processeur', value: 'Intel Core i7' }],
+    };
+    const { result } = renderHook(() => useImagePolish(setField, [], product));
+
+    act(() => result.current.polishImages([scraped], 'MSI Katana 15'));
+    await waitFor(() => expect(result.current.isPolishing).toBe(false));
+
+    expect(polishVariantImage).toHaveBeenCalledWith(scraped.url, 'MSI Katana 15', false, {
+      brand: 'MSI',
+      category: 'Ordinateur',
+      subcategory: 'PC & Ultrabooks',
+      description: undefined,
+      features: ['RGB keyboard'],
+      specs: ['Processeur: Intel Core i7'],
+      editWallpaper: true,
+    });
+  });
+
+  it("puts an electronics variant's specs on a card, and none for a variant without specs", async () => {
+    const withSpecs = { id: 'v1', title: '16 Go / 512 Go SSD', price: 900, image: 'https://cdn/v1.jpg' };
+    const colourOnly = { id: 'v2', title: 'Noir', price: 900, image: 'https://cdn/v2.jpg' };
+    const { form, setField } = makeForm([], [withSpecs, colourOnly]);
+    polishVariantImage.mockResolvedValue(png('v.png'));
+    const { result } = renderHook(() => useImagePolish(setField, form.variants, { category: 1, subCategory: 11 }));
+
+    act(() => result.current.polishVariants([withSpecs, colourOnly], 'HP Pavilion'));
+    await waitFor(() => expect(result.current.isPolishing).toBe(false));
+
+    const contextFor = (url: string): PolishContext | undefined => polishVariantImage.mock.calls.find((c) => c[0] === url)?.[3];
+    expect(contextFor(withSpecs.image)).toMatchObject({ variantSpecs: ['16 Go', '512 Go SSD'], editWallpaper: true });
+    expect(contextFor(colourOnly.image)?.variantSpecs).toBeUndefined();
+  });
+
+  it('adds no variant card outside electronics and accessories', async () => {
+    const shoe = { id: 'v1', title: 'Taille 42 / Rouge', price: 90, image: 'https://cdn/shoe.jpg' };
+    const { form, setField } = makeForm([], [shoe]);
+    polishVariantImage.mockResolvedValue(png('v.png'));
+    const { result } = renderHook(() => useImagePolish(setField, form.variants, { category: 2, subCategory: 21 }));
+
+    act(() => result.current.polishVariants([shoe], 'Sneaker'));
+    await waitFor(() => expect(result.current.isPolishing).toBe(false));
+
+    expect(polishVariantImage.mock.calls[0][3]?.variantSpecs).toBeUndefined();
+  });
+
+  it('leaves the wallpaper alone outside laptops, and sends no specs for fashion', async () => {
+    const scraped = { url: 'https://cdn/a.jpg' };
+    const { setField } = makeForm([scraped], []);
+    polishVariantImage.mockResolvedValue(png('a.png'));
+    const details = [{ name: 'Taille', value: '42' }];
+    const { result, rerender } = renderHook(({ subCategory }) => useImagePolish(setField, [], { subCategory, details }), {
+      initialProps: { subCategory: 12 },
+    });
+
+    act(() => result.current.polishImages([scraped], 'Monitor'));
+    await waitFor(() => expect(result.current.isPolishing).toBe(false));
+    expect(polishVariantImage.mock.calls[0][3]).toMatchObject({ subcategory: 'Écrans & Moniteurs', specs: ['Taille: 42'], editWallpaper: undefined });
+
+    rerender({ subCategory: 21 });
+    act(() => result.current.polishImages([{ url: 'https://cdn/b.jpg' }], 'Sneaker'));
+    await waitFor(() => expect(result.current.isPolishing).toBe(false));
+    expect(polishVariantImage.mock.calls[1][3]).toMatchObject({ category: 'Mode', specs: [], editWallpaper: undefined });
+  });
+
   it('polishes a scraped photo and an uploaded photo only when asked', async () => {
     const upload = { url: 'blob:upload', file: png('up.png') };
     const scraped = { url: 'https://cdn/a.jpg' };
@@ -53,8 +136,8 @@ describe('useImagePolish', () => {
     act(() => result.current.polishImages([scraped, upload], 'Shirt'));
 
     await waitFor(() => expect(result.current.polishingImageUrls).toEqual([]));
-    expect(polishVariantImage).toHaveBeenCalledWith('https://cdn/a.jpg', 'Shirt');
-    expect(polishUploadedImage).toHaveBeenCalledWith(upload.file, 'Shirt');
+    expect(polishVariantImage).toHaveBeenCalledWith('https://cdn/a.jpg', 'Shirt', false, expect.any(Object));
+    expect(polishUploadedImage).toHaveBeenCalledWith(upload.file, 'Shirt', false, expect.any(Object));
     expect(form.images.map((i) => i.url).sort()).toEqual(['blob:polished-1', 'blob:polished-2']);
     expect([...result.current.polishedUrls].sort()).toEqual(['blob:polished-1', 'blob:polished-2']);
   });
@@ -82,7 +165,7 @@ describe('useImagePolish', () => {
     const { result, rerender } = renderHook(({ variants }) => useImagePolish(setField, variants), { initialProps: { variants: form.variants } });
 
     act(() => result.current.polishVariants([red, blue], 'Shirt'));
-    expect(polishVariantImage).toHaveBeenCalledWith('https://cdn/red.jpg', 'Shirt - Red');
+    expect(polishVariantImage).toHaveBeenCalledWith('https://cdn/red.jpg', 'Shirt - Red', false, expect.any(Object));
     await waitFor(() => expect(result.current.failedVariantIds).toEqual(['v2']));
 
     // The admin uploads a new red image while the old one is being polished: the result is dropped.

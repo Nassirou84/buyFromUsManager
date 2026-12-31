@@ -9,7 +9,7 @@ import {
   type GenerateProductImageResponse,
   type GenerateProductImageVars,
 } from '@/api/product/generate-image';
-import { ImageGenerationModal, generatedImageToFile, styleForShot, type GeneratedImagesResult } from './ImageGenerationModal';
+import { ImageGenerationModal, generatedImageToFile, styleForShot, withGeneratedImages, type GeneratedImagesResult } from './ImageGenerationModal';
 import type { ProductImage } from './use-product-form';
 
 vi.mock('@/locales/use-locales', () => ({
@@ -82,13 +82,14 @@ describe('ImageGenerationModal', () => {
       data: [
         { id: 1, title: 'Mode', subcategories: [{ id: 11, title: 'Chaussures' }, { id: 12, title: 'Vêtements' }] },
         { id: 2, title: 'Electronique', subcategories: [{ id: 21, title: 'Smartphones' }] },
+        { id: 3, title: 'Ordinateur', subcategories: [{ id: 31, title: 'PC & Ultrabooks' }] },
       ],
     } as never);
     URL.createObjectURL = vi.fn(() => 'blob:generated');
     URL.revokeObjectURL = vi.fn();
   });
 
-  it('starts from the cover photo, the product subcategory, worn shots for shoes, 3 showcase images', () => {
+  it('starts from the cover photo, the product subcategory, worn shots for shoes, 2 showcase images in 4:3', () => {
     renderPanel();
 
     expect(screen.getByRole('radio', { name: 'image_gen_source_n:1' })).toHaveAttribute('aria-checked', 'true');
@@ -96,8 +97,9 @@ describe('ImageGenerationModal', () => {
     expect(screen.getByRole('checkbox', { name: /image_gen_style_studio/ })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('checkbox', { name: /image_gen_style_lifestyle/ })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('checkbox', { name: /image_gen_style_worn/ })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('radio', { name: '3' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeEnabled();
+    expect(screen.getByRole('radio', { name: '2' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: '4:3' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: 'image_gen_generate:3' })).toBeEnabled();
   });
 
   it('goes back to studio and lifestyle shots outside clothing and shoes', () => {
@@ -122,7 +124,7 @@ describe('ImageGenerationModal', () => {
       mode: 'polish',
       source: { url: COVER },
       style: undefined,
-      aspectRatio: '1:1',
+      aspectRatio: '4:3',
       title: 'Nike Air Max 90',
       category: 'Electronique',
       subcategory: 'Smartphones',
@@ -186,6 +188,32 @@ describe('ImageGenerationModal', () => {
     expect(calls[1].vars.editWallpaper).toBeUndefined();
   });
 
+  it('ticks the wallpaper edit by default for a laptop, and lets the admin untick it', async () => {
+    renderPanel({ categoryId: 3, subCategoryId: 31 });
+    const wallpaper = screen.getByRole('checkbox', { name: /image_gen_edit_wallpaper/ });
+    expect(wallpaper).toBeChecked();
+
+    // Not for another subcategory.
+    fireEvent.change(screen.getByLabelText('subcategory'), { target: { value: '21' } });
+    expect(wallpaper).not.toBeChecked();
+    fireEvent.change(screen.getByLabelText('subcategory'), { target: { value: '31' } });
+    expect(wallpaper).toBeChecked();
+
+    fireEvent.click(wallpaper);
+    expect(wallpaper).not.toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: '1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:2' }));
+    expect(calls[0].vars.editWallpaper).toBeUndefined();
+  });
+
+  it('sends the wallpaper edit for a laptop without the admin ticking it', () => {
+    renderPanel({ categoryId: 3, subCategoryId: 31 });
+    fireEvent.click(screen.getByRole('radio', { name: '1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:2' }));
+
+    expect(calls[0].vars).toMatchObject({ mode: 'polish', subcategory: 'PC & Ultrabooks', editWallpaper: true });
+  });
+
   it('unticking the polish turns the wallpaper edit off', () => {
     renderPanel();
     fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_edit_wallpaper/ }));
@@ -211,12 +239,12 @@ describe('ImageGenerationModal', () => {
 
   it('works from an uploaded photo', () => {
     renderPanel({ productImages: [] });
-    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'image_gen_generate:3' })).toBeDisabled();
 
     const file = new File(['x'], 'shoe.jpg', { type: 'image/jpeg' });
     fireEvent.change(screen.getByTestId('image-gen-upload'), { target: { files: [file] } });
     expect(screen.getByRole('radio', { name: 'image_gen_source_uploaded' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:4' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:3' }));
 
     expect(calls[0].vars.source).toEqual({ file });
   });
@@ -242,14 +270,14 @@ describe('ImageGenerationModal', () => {
 
     expect(screen.getAllByRole('radio', { name: /image_gen_source_n/ })).toHaveLength(1);
     expect(screen.getByRole('radio', { name: 'image_gen_source_n:1' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:4' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:3' }));
     expect(calls[0].vars.source).toEqual({ url: 'https://m.media-amazon.com/images/I/side.jpg' });
     expect(onApply).not.toHaveBeenCalled();
 
     // With nothing left there is nothing to generate from.
     fireEvent.click(screen.getByRole('button', { name: 'image_gen_start_over' }));
     fireEvent.click(screen.getByRole('button', { name: 'image_gen_remove_source' }));
-    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'image_gen_generate:3' })).toBeDisabled();
   });
 
   it('falls back to the original photo when polishing fails, and can retry it', async () => {
@@ -292,12 +320,12 @@ describe('ImageGenerationModal', () => {
 
   it('ignores late results after starting over', async () => {
     renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:4' }));
+    fireEvent.click(screen.getByRole('button', { name: 'image_gen_generate:3' }));
     fireEvent.click(screen.getByRole('button', { name: 'image_gen_start_over' }));
     await settle(0, 'ok');
 
     expect(calls).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'image_gen_generate:3' })).toBeInTheDocument();
   });
 
   it('needs at least one kind of shot', () => {
@@ -307,7 +335,7 @@ describe('ImageGenerationModal', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /image_gen_style_lifestyle/ }));
 
     expect(screen.getByText('image_gen_pick_style')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'image_gen_generate:4' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'image_gen_generate:3' })).toBeDisabled();
   });
 
   it('only offers download while images cannot be added to the product yet', async () => {
@@ -319,6 +347,20 @@ describe('ImageGenerationModal', () => {
     expect(screen.queryByRole('button', { name: /image_gen_add_selected/ })).not.toBeInTheDocument();
     expect(screen.getByText('image_gen_add_later')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'image_gen_download image_gen_main_label' })).toBeInTheDocument();
+  });
+});
+
+describe('withGeneratedImages', () => {
+  const main = { url: 'blob:main' };
+  const shot = { url: 'blob:shot' };
+
+  it('puts the polished photo in place of its source, as the cover, and the showcase shots last', () => {
+    expect(withGeneratedImages(IMAGES, { main, showcase: [shot], replaceUrl: IMAGES[1].url })).toEqual([main, IMAGES[0], shot]);
+  });
+
+  it('keeps every photo when the polished one came from an upload, or only adds showcase shots', () => {
+    expect(withGeneratedImages(IMAGES, { main, showcase: [] })).toEqual([main, ...IMAGES]);
+    expect(withGeneratedImages(IMAGES, { showcase: [shot] })).toEqual([...IMAGES, shot]);
   });
 });
 

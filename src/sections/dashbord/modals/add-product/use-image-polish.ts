@@ -2,7 +2,9 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import useLocales from '@/locales/use-locales';
 import { type ProductVariant } from '../../types';
+import { useGetCategories } from '@/api/categories/get-all-categories';
 import { forEachWithLimit, polishUploadedImage, polishVariantImage } from './polish-variant-images';
+import { buildPolishContext, variantSpecsFor, type PolishContext, type PolishProduct } from './polish-context';
 import type { ProductImage, SetField } from './use-product-form';
 
 const POLISH_CONCURRENCY = 3;
@@ -38,14 +40,27 @@ export interface ImagePolish {
   reset: () => void;
 }
 
-const polishImage = (image: ProductImage, title: string, quick: boolean): Promise<File> =>
-  image.file ? polishUploadedImage(image.file, title, quick) : polishVariantImage(image.url, title, quick);
+const polishImage = (image: ProductImage, title: string, quick: boolean, context: PolishContext): Promise<File> =>
+  image.file ? polishUploadedImage(image.file, title, quick, context) : polishVariantImage(image.url, title, quick, context);
+
+/** The product the pictures belong to: its details go with every polish, like in the image helper. */
+export interface ImagePolishProduct extends PolishProduct {
+  category?: number;
+  subCategory?: number;
+}
 
 export const variantPolishTitle = (productTitle: string, variantTitle?: string): string =>
   [productTitle, variantTitle].filter(Boolean).join(' - ');
 
-export function useImagePolish(setField: SetField, variants: ProductVariant[]): ImagePolish {
+export function useImagePolish(setField: SetField, variants: ProductVariant[], product: ImagePolishProduct = {}): ImagePolish {
   const { t } = useLocales();
+  const { data: categories } = useGetCategories();
+  const parent =
+    categories?.find((c) => c.subcategories.some((sc) => sc.id === product.subCategory)) ??
+    categories?.find((c) => c.id === product.category);
+  const categoryTitle = parent?.title;
+  const subcategoryTitle = parent?.subcategories.find((sc) => sc.id === product.subCategory)?.title;
+  const context = buildPolishContext(product, categoryTitle, subcategoryTitle);
   const [polishingImageUrls, setPolishingImageUrls] = useState<string[]>([]);
   const [failedImageUrls, setFailedImageUrls] = useState<string[]>([]);
   const [polishingVariantIds, setPolishingVariantIds] = useState<string[]>([]);
@@ -68,7 +83,7 @@ export function useImagePolish(setField: SetField, variants: ProductVariant[]): 
     let failed = 0;
     void forEachWithLimit(toPolish, POLISH_CONCURRENCY, async (image) => {
       try {
-        const result = await polishImage(image, title, quick);
+        const result = await polishImage(image, title, quick, context);
         if (run !== runRef.current) return;
         const polishedUrl = URL.createObjectURL(result);
         polished++;
@@ -106,7 +121,12 @@ export function useImagePolish(setField: SetField, variants: ProductVariant[]): 
     let failed = 0;
     void forEachWithLimit(toPolish, POLISH_CONCURRENCY, async ({ id, image, imageFile, title }) => {
       try {
-        const result = await polishImage({ url: image, file: imageFile }, variantPolishTitle(productTitle, title), quick);
+        // Electronics variants with specs in their title get them on a small card at the bottom of the image.
+        const variantSpecs = variantSpecsFor(title, categoryTitle, subcategoryTitle);
+        const result = await polishImage({ url: image, file: imageFile }, variantPolishTitle(productTitle, title), quick, {
+          ...context,
+          variantSpecs: variantSpecs.length > 0 ? variantSpecs : undefined,
+        });
         if (run !== runRef.current) return;
         const polishedUrl = URL.createObjectURL(result);
         polished++;

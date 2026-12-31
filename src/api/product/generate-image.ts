@@ -40,6 +40,8 @@ export interface GenerateProductImageVars {
    * its stickers are cleaned up to the processor and graphics card ones, added when missing for a chip named in `specs`.
    */
   editWallpaper?: boolean;
+  /** Polish only: a variant's specs (electronics), shown on a small card at the bottom of its image. */
+  variantSpecs?: string[];
 }
 
 export interface GeneratedImage {
@@ -76,6 +78,7 @@ export const generateProductImage = async ({
   specs = [],
   instructions,
   editWallpaper,
+  variantSpecs = [],
 }: GenerateProductImageVars): Promise<GenerateProductImageResponse> => {
   const fd = new FormData();
   fd.append('mode', mode);
@@ -96,6 +99,7 @@ export const generateProductImage = async ({
   specs.forEach((spec) => fd.append('specs[]', spec));
   if (instructions) fd.append('instructions', instructions);
   if (editWallpaper) fd.append('editWallpaper', '1');
+  variantSpecs.forEach((spec) => fd.append('variantSpecs[]', spec));
 
   const response = await axios.post<GenerateProductImageResponse>('/meta-ai/generate-image', fd);
   return response.data;
