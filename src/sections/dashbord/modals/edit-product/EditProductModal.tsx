@@ -6,8 +6,12 @@ import { GET_SUMMARY_QUERY_KEY } from '@/api/product/get-summary';
 import useLocales from '@/locales/use-locales';
 import { Product } from '@/types/product';
 import { Marketplace, ProductCondition } from '../../types';
-import { Step } from '../add-product/constants';
+import generateProductContent from '@/api/product/generate-product-content';
+import { SIZE_TYPES, Step } from '../add-product/constants';
+import { buildAiContentPayload, mergeAiVariants, type AiContentResponse } from '../add-product/ai-content';
 import { ExtrasStep } from '../add-product/ExtrasStep';
+import { HelperMenu } from '../add-product/HelperMenu';
+import { ImageGenerationModal, withGeneratedImages } from '../add-product/ImageGenerationModal';
 import { ModalHeader } from '../add-product/ModalHeader';
 import { ReviewStep } from '../add-product/ReviewStep';
 import { Stepper } from '../add-product/Stepper';
@@ -83,10 +87,40 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
   const { t } = useLocales();
   const queryClient = useQueryClient();
   const { mutateAsync: updateProduct, isPending } = useEditProduct();
-  const { values, setField } = useProductForm(toFormValues(product));
+  const { values, setField, patch } = useProductForm(toFormValues(product));
   const [step, setStep] = useState<Step>('review');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [imageGenOpen, setImageGenOpen] = useState(false);
   // Product photos and variant images are polished by the AI only when the admin asks (per picture or all).
-  const imagePolish = useImagePolish(setField, values.variants);
+  const imagePolish = useImagePolish(setField, values.variants, values);
+
+  // Rewrites the product's text in French from what the form holds now. Only the content changes: the brand, seller,
+  // supplier, prices and images stay, and a field the AI leaves out keeps its current value.
+  const handleGenerateWithAi = (): void => {
+    if (!values.title.trim()) {
+      toast.error(t('titleRequiredToGenerateContent'));
+      return;
+    }
+    setAiLoading(true);
+    generateProductContent(buildAiContentPayload(values))
+      .then((data: AiContentResponse) => {
+        const sizeType = SIZE_TYPES.find((type) => type === data.sizeType);
+        patch({
+          title: data.title || values.title,
+          description: data.description ?? values.description,
+          returnPolicy: data.returnPolicy ?? values.returnPolicy,
+          customerSays: data.customerSays ?? values.customerSays,
+          ...(data.details ? { details: data.details.map((d) => ({ name: String(d.type ?? ''), value: String(d.value ?? '') })) } : {}),
+          ...(data.features ? { features: data.features } : {}),
+          ...(data.variants ? { variants: mergeAiVariants(data.variants, values.variants, values.usdPrice) } : {}),
+          // The AI merged variants differing only by size: sell it by size instead.
+          ...(sizeType ? { sizeSupport: true, sizeType } : {}),
+        });
+        toast.success(t('productContentGeneratedSuccessfully'));
+      })
+      .catch(() => toast.error(t('productContentGenerationFailed')))
+      .finally(() => setAiLoading(false));
+  };
 
   const editProduct = async () => {
     const title = values.title.trim();
@@ -192,6 +226,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
             onCancel={onClose}
             preserveInitialPricing
             imagePolish={imagePolish}
+            onGenerateWithAi={handleGenerateWithAi}
+            aiLoading={aiLoading}
           />
         )}
 
@@ -208,6 +244,21 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({ product, onC
           />
         )}
       </div>
+      {/* Inside the overlay, so it sits above it. Same image helper as on the add-product page. */}
+      <HelperMenu onImageGeneration={() => setImageGenOpen(true)} />
+      <ImageGenerationModal
+        open={imageGenOpen}
+        onClose={() => setImageGenOpen(false)}
+        productImages={values.images}
+        productTitle={values.title}
+        categoryId={values.category}
+        subCategoryId={values.subCategory}
+        details={values.details}
+        productBrand={values.brand}
+        description={values.description}
+        features={values.features}
+        onApply={(result) => setField('images', withGeneratedImages(values.images, result))}
+      />
     </div>
   );
 };

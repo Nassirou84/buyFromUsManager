@@ -7,8 +7,8 @@ interface HelperMenuProps {
   onImageGeneration: () => void;
 }
 
-// Floating "Helper" button pinned to the bottom-right of the add-product page, opening a menu of
-// assistant tools.
+// Floating "Helper" button pinned to the bottom-right of the add-product page (and of the edit-product modal),
+// opening a menu of assistant tools.
 export const HelperMenu: React.FC<HelperMenuProps> = ({ onImageGeneration }) => {
   const { t } = useLocales();
 

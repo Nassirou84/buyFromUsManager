@@ -16,6 +16,7 @@ import {
 } from '@/api/product/generate-image';
 import type { ProductDetail } from '../../types';
 import type { ProductImage } from './use-product-form';
+import { isLaptopSubcategory } from './polish-context';
 import { imagePromptFor, isClothingOrShoes, isFashion, FASHION_ANGLES } from './image-prompts';
 
 export const MAX_SHOWCASE_IMAGES = 6;
@@ -80,6 +81,12 @@ export interface GeneratedImagesResult {
   replaceUrl?: string;
 }
 
+/** The product's images with the generated ones: the polished photo takes the place of its source, as the cover; showcase shots go after. */
+export const withGeneratedImages = (images: ProductImage[], { main, showcase, replaceUrl }: GeneratedImagesResult): ProductImage[] => {
+  const rest = images.filter((img) => img.url !== replaceUrl);
+  return main ? [main, ...rest, ...showcase] : [...rest, ...showcase];
+};
+
 interface ImageGenerationModalProps {
   open: boolean;
   onClose: () => void;
@@ -127,15 +134,15 @@ export const ImageGenerationModal: React.FC<ImageGenerationModalProps> = ({
   const [subcategory, setSubcategory] = useState<number>(subCategoryId);
   // What the admin picked; until then the styles follow the subcategory.
   const [pickedStyles, setStyles] = useState<ImageStyle[] | null>(null);
-  const [count, setCount] = useState(3);
-  // Portrait for clothing and shoes, square otherwise, until the admin picks one.
-  const [pickedRatio, setAspectRatio] = useState<ImageAspectRatio | null>(null);
+  const [count, setCount] = useState(2);
+  const [aspectRatio, setAspectRatio] = useState<ImageAspectRatio>('4:3');
   // What the admin typed; until then the field shows the category's suggested prompt.
   const [typedInstructions, setInstructions] = useState<string | null>(null);
   // Off until the admin confirms it: polishing replaces the source photo with an AI-made copy.
   const [polishMain, setPolishMain] = useState(false);
-  // On top of polishing: a laptop gets a new screen wallpaper and only its chip stickers.
-  const [editWallpaper, setEditWallpaper] = useState(false);
+  // On top of polishing: a laptop gets a new screen wallpaper and only its chip stickers. What the admin picked;
+  // until then it is on for a laptop subcategory and off otherwise.
+  const [pickedEditWallpaper, setEditWallpaper] = useState<boolean | null>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
   // Bumped by "start over" so late answers from an abandoned run are ignored.
@@ -176,7 +183,7 @@ export const ImageGenerationModal: React.FC<ImageGenerationModalProps> = ({
   const styles: ImageStyle[] = (pickedStyles ?? (wornByDefault ? ['worn'] : ['studio', 'lifestyle'])).filter((s) =>
     availableStyles.includes(s),
   );
-  const aspectRatio: ImageAspectRatio = pickedRatio ?? (isApparel ? '3:4' : '1:1');
+  const editWallpaper = pickedEditWallpaper ?? isLaptopSubcategory(subcategoryTitle);
   const instructions = typedInstructions ?? imagePromptFor(parentCategory?.title, subcategoryTitle);
 
   const isGenerating = slots.some((s) => s.status === 'pending');
