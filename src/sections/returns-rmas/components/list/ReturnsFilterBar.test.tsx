@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ReturnsFilterBar } from './ReturnsFilterBar';
 
@@ -6,9 +7,11 @@ vi.mock('@/locales/use-locales', () => ({
   default: () => ({ t: (key: string) => key }),
 }));
 
-const renderBar = (statusCounts?: Record<string, number>): void => {
+const renderBar = (statusCounts?: Record<string, number>, onDropOffFilterChange = vi.fn()): void => {
   render(
     <ReturnsFilterBar
+      dropOffFilter="all"
+      onDropOffFilterChange={onDropOffFilterChange}
       activeTab="All"
       onTabChange={vi.fn()}
       searchQuery=""
@@ -51,5 +54,26 @@ describe('ReturnsFilterBar', () => {
     renderBar();
 
     expect(screen.queryByTestId('status-count-All')).not.toBeInTheDocument();
+  });
+
+  it('offers the drop-off filter with every status the cards show', () => {
+    renderBar();
+
+    const select = screen.getByRole('combobox', { name: 'rma_drop_off_filter_label' });
+    expect([...select.querySelectorAll('option')].map((o) => [o.value, o.textContent])).toEqual([
+      ['all', 'rma_drop_off_filter_all'],
+      ['with_driver', 'rma_drop_off_with_driver'],
+      ['partial', 'rma_drop_off_filter_partial'],
+      ['dropped_off', 'rma_drop_off_all'],
+    ]);
+  });
+
+  it('reports the drop-off status the admin picks', async () => {
+    const onDropOffFilterChange = vi.fn();
+    renderBar(undefined, onDropOffFilterChange);
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'rma_drop_off_filter_label' }), 'with_driver');
+
+    expect(onDropOffFilterChange).toHaveBeenCalledWith('with_driver');
   });
 });

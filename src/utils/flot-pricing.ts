@@ -1,11 +1,12 @@
 /**
  * Flot Boutique retail pricing, from the source cost P (scraped or typed, never changed here):
  *
- *   Retail = (P + LLC fee + Duties + Margin) × 1.18 VAT, rounded to the nearest dollar
+ *   Retail = (P + LLC fee + Duties + Margin) × 1.18 VAT × 1.03 payment fees, rounded to the nearest dollar
  *
  * - LLC fee: 10% of P, at least $11 and at most $50
  * - Duties: 12.5% of P
- * - Margin: 15% of P, at least $10 and at most $100
+ * - Margin: 15% of P, at least $10 and at most $200
+ * - Payment fees: 3% of the total once everything else (VAT included) is applied
  *
  * Applies to new prices only: products already in the catalogue keep theirs until an admin reprices them.
  */
@@ -15,8 +16,9 @@ export const LLC_FEE_MAX = 50;
 export const DUTIES_RATE = 0.125;
 export const MARGIN_RATE = 0.15;
 export const MARGIN_MIN = 10;
-export const MARGIN_MAX = 100;
+export const MARGIN_MAX = 200;
 export const VAT_RATE = 0.18;
+export const PAYMENT_FEE_RATE = 0.03;
 
 export interface RetailPriceBreakdown {
   sourceCost: number;
@@ -26,7 +28,9 @@ export interface RetailPriceBreakdown {
   /** Source cost + LLC fee + duties + margin, before VAT. */
   subtotal: number;
   vat: number;
-  /** Subtotal with VAT, to the cent. */
+  /** 3% of the subtotal with VAT. */
+  paymentFee: number;
+  /** Subtotal with VAT and payment fees, to the cent. */
   exactRetail: number;
   /** exactRetail rounded to the nearest dollar: the price to use. */
   retail: number;
@@ -44,8 +48,10 @@ export const calculateRetailPrice = (sourceCost: number): RetailPriceBreakdown |
   const duties = sourceCost * DUTIES_RATE;
   const margin = Math.min(MARGIN_MAX, Math.max(MARGIN_MIN, sourceCost * MARGIN_RATE));
   const subtotal = sourceCost + llcFee + duties + margin;
-  // Rounded to the cent first, the way the method's examples show it, then to the dollar.
-  const exactRetail = cents(subtotal * (1 + VAT_RATE));
+  // Each step is rounded to the cent, the way the method's examples show it; the price to the dollar.
+  const withVat = cents(subtotal * (1 + VAT_RATE));
+  const paymentFee = cents(withVat * PAYMENT_FEE_RATE);
+  const exactRetail = cents(withVat + paymentFee);
 
   return {
     sourceCost,
@@ -53,7 +59,8 @@ export const calculateRetailPrice = (sourceCost: number): RetailPriceBreakdown |
     duties: cents(duties),
     margin: cents(margin),
     subtotal: cents(subtotal),
-    vat: cents(exactRetail - subtotal),
+    vat: cents(withVat - subtotal),
+    paymentFee,
     exactRetail,
     retail: Math.round(exactRetail),
   };

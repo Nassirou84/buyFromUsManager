@@ -45,11 +45,11 @@ describe('EditPriceModal', () => {
     await waitFor(() => expect(sourceCost()).toHaveValue(52.5));
     expect(scrape).toHaveBeenCalledWith('https://www.amazon.com/dp/B0TEST');
     expect(screen.getByRole('status')).toHaveTextContent('scrape_price_found:52.50|40.00');
-    // Retail from the pricing method: (52.5 + 11 + 6.56 + 10 minimum margin) × 1.18 = 94.47, to the dollar.
-    expect(retail()).toHaveValue(94);
+    // Retail from the pricing method: (52.5 + 11 + 6.56 + 10 minimum margin) × 1.18 = 94.47, + 3% payment fees = 97.30, to the dollar.
+    expect(retail()).toHaveValue(97);
 
     fireEvent.click(screen.getByRole('button', { name: 'update_retail_price' }));
-    expect(onSave).toHaveBeenCalledWith('P-1', 94, 52.5);
+    expect(onSave).toHaveBeenCalledWith('P-1', 97, 52.5);
   });
 
   it('lets the source cost be typed, and leaves it out when unchanged', () => {
@@ -59,9 +59,11 @@ describe('EditPriceModal', () => {
     expect(onSave).toHaveBeenLastCalledWith('P-1', 60, undefined);
 
     fireEvent.change(sourceCost(), { target: { value: '30' } });
-    expect(retail()).toHaveValue(65);
+    expect(retail()).toHaveValue(67);
+    // The payment fees included in the $67 retail price: 67 × 3 / 103.
+    expect(screen.getByText('$1.95')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'update_retail_price' }));
-    expect(onSave).toHaveBeenLastCalledWith('P-1', 65, 30);
+    expect(onSave).toHaveBeenLastCalledWith('P-1', 67, 30);
 
     fireEvent.change(sourceCost(), { target: { value: '' } });
     expect(screen.getByText('source_cost_invalid')).toBeInTheDocument();
@@ -87,21 +89,21 @@ describe('EditPriceModal', () => {
 
     // The catalogue price is not changed just by opening the modal.
     expect(retail()).toHaveValue(110);
-    // $75 → (75 + 11 + 9.38 + 11.25) × 1.18 = 125.82 → $126.
+    // $75 → (75 + 11 + 9.38 + 11.25) × 1.18 = 125.82, + 3% payment fees (3.77) = 129.59 → $130.
     expect(screen.getByText('+$11.00')).toBeInTheDocument();
     expect(screen.getByText('+$9.38')).toBeInTheDocument();
     expect(screen.getByText('+$11.25')).toBeInTheDocument();
-    expect(screen.getByText('($125.82)')).toBeInTheDocument();
+    expect(screen.getByText('($129.59)')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'pricing_method_apply:126' }));
-    expect(retail()).toHaveValue(126);
-    expect(screen.queryByRole('button', { name: 'pricing_method_apply:126' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'pricing_method_apply:130' }));
+    expect(retail()).toHaveValue(130);
+    expect(screen.queryByRole('button', { name: 'pricing_method_apply:130' })).not.toBeInTheDocument();
   });
 
   it('the retail price can still be typed by hand', () => {
     const onSave = renderModal();
     fireEvent.change(sourceCost(), { target: { value: '300' } });
-    expect(retail()).toHaveValue(487);
+    expect(retail()).toHaveValue(501);
 
     fireEvent.change(retail(), { target: { value: '499' } });
     fireEvent.click(screen.getByRole('button', { name: 'update_retail_price' }));
@@ -133,12 +135,12 @@ describe('EditPriceModal', () => {
     expect(screen.getByLabelText('Large source_cost_label')).toHaveValue(null);
 
     fireEvent.click(screen.getByRole('button', { name: 'scrape_price_btn' }));
-    await waitFor(() => expect(screen.getByLabelText('Small variant_price')).toHaveValue(487));
+    await waitFor(() => expect(screen.getByLabelText('Small variant_price')).toHaveValue(501));
     expect(screen.getByRole('status')).toHaveTextContent('scrape_variants_found:1|2');
     expect(screen.getByLabelText('Large variant_price')).toHaveValue(90);
 
     fireEvent.click(screen.getByRole('button', { name: 'update_retail_price' }));
-    expect(onSave).toHaveBeenCalledWith('P-1', 78, undefined, [{ id: 'a', title: 'Small', price: 487, sourcePrice: 300 }]);
+    expect(onSave).toHaveBeenCalledWith('P-1', 80, undefined, [{ id: 'a', title: 'Small', price: 501, sourcePrice: 300 }]);
   });
 
   it('gives every variant the product price when the source prices none of them', async () => {
@@ -153,7 +155,7 @@ describe('EditPriceModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'scrape_price_btn' }));
     await waitFor(() => expect(screen.getByLabelText('Noir source_cost_label')).toHaveValue(300));
     expect(screen.getByLabelText('Blanc source_cost_label')).toHaveValue(300);
-    expect(screen.getByLabelText('Blanc variant_price')).toHaveValue(487);
+    expect(screen.getByLabelText('Blanc variant_price')).toHaveValue(501);
     expect(screen.getByRole('status')).toHaveTextContent('scrape_variants_found:2|2');
   });
 

@@ -77,6 +77,7 @@ export const EditPriceVariants: React.FC<EditPriceVariantsProps> = ({ rows, disa
                   <span>{t('pricing_method_duties')} +${pricing.duties.toFixed(2)}</span>
                   <span>{t('pricing_method_margin')} +${pricing.margin.toFixed(2)}</span>
                   <span>{t('pricing_method_vat')} +${pricing.vat.toFixed(2)}</span>
+                  <span>{t('pricing_method_payment_fee')} +${pricing.paymentFee.toFixed(2)}</span>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">→ {t('variant_final_cost', { value: pricing.retail })}</span>
                 </p>
               )}

@@ -18,6 +18,9 @@ export const PRODUCT_RETURN_STATUSES: ProductReturnStatus[] = ['initiated', 'col
 // Serialized under the `refundtype` key and matched by the `refundtype` exact filter.
 export type RefundType = 'refund' | 'credit';
 
+// Where a driver-collected return's items are (App\Filter\ProductReturnDropOffFilter, `dropOff`).
+export type DropOffFilterValue = 'with_driver' | 'partial' | 'dropped_off';
+
 // Selected variant snapshot copied from the basket at checkout (OrderItem.variant,
 // a free-form JSON column). `title`/`name` hold the label, `image` the variant photo.
 export interface ApiVariant {
@@ -68,6 +71,10 @@ export interface ApiProductReturnItem {
   // Driver run bringing a rejected item back to the customer
   // (POST /product-returns/item/{itemId}/send-back); null until sent back.
   redelivery?: ApiReturnItemRedelivery | null;
+  // The driver's photo of the item at the facility and when it was dropped off
+  // (POST /driver/actions/facility-drop-off/{id}); null until dropped off.
+  dropOffPhoto?: string | null;
+  droppedOffAt?: string | null;
 }
 
 export interface ApiReturnItemRedelivery {
@@ -206,6 +213,8 @@ export interface ApiProductReturn {
   refusedCloseAvailableAt?: string | null;
   // Admin only: the customer brought the parcel to the facility; who collected it and when.
   facilityCollection?: { collectedAt: string; collectedByName: string } | null;
+  // Admin only: who checked the returned items against the order (serial numbers) before inspection.
+  itemsVerification?: { verifiedAt: string; verifiedByName: string } | null;
   // Admin only: the admin who opened the return for the customer (null when opened on the storefront).
   createdByAdminName?: string | null;
 }
@@ -213,12 +222,14 @@ export interface ApiProductReturn {
 // API Platform admin collection: GET /product_returns (product_return:read).
 // `status` and `refundtype` are exact SearchFilters; passing several statuses issues
 // an IN query (status[]=a&status[]=b). `keyword` is a partial, case-insensitive match
-// on the return uid or its order uid (App\Filter\ProductReturnKeywordFilter).
+// on the return uid or its order uid (App\Filter\ProductReturnKeywordFilter). `dropOff` keeps the
+// returns whose items are all dropped off at the facility, only some, or still with the driver.
 export const getProductReturns = async (
   page: number,
   status?: ProductReturnStatus[],
   refundType?: RefundType,
   keyword?: string,
+  dropOff?: DropOffFilterValue,
 ): Promise<{ returns: ApiProductReturn[]; totalItems: number }> => {
   const response = await axios.get('/product_returns', {
     params: {
@@ -226,6 +237,7 @@ export const getProductReturns = async (
       ...(status && status.length ? { status } : {}),
       ...(refundType ? { refundtype: refundType } : {}),
       ...(keyword ? { keyword } : {}),
+      ...(dropOff ? { dropOff } : {}),
     },
   });
   return {
@@ -239,10 +251,11 @@ const useGetProductReturns = (
   status?: ProductReturnStatus[],
   refundType?: RefundType,
   keyword?: string,
+  dropOff?: DropOffFilterValue,
 ) =>
   useQuery({
-    queryKey: [GET_PRODUCT_RETURNS_QUERY_KEY, page, status ?? null, refundType ?? null, keyword ?? ''],
-    queryFn: () => getProductReturns(page, status, refundType, keyword),
+    queryKey: [GET_PRODUCT_RETURNS_QUERY_KEY, page, status ?? null, refundType ?? null, keyword ?? '', dropOff ?? null],
+    queryFn: () => getProductReturns(page, status, refundType, keyword, dropOff),
     placeholderData: keepPreviousData,
   });
 

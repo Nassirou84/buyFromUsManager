@@ -226,6 +226,33 @@ export const ReturnLineItem: React.FC<ReturnLineItemProps> = ({
           </div>
         )}
 
+        {/* The driver's photo of the item at the facility, as proof it was brought back. */}
+        {line.dropOff && (
+          <div
+            data-testid={`return-item-drop-off-${line.itemId ?? index}`}
+            className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-[#e6f4ea] dark:bg-green-950/40"
+          >
+            <a
+              href={line.dropOff.photo}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t('rma_drop_off_photo', { title: line.title || t('rma_item_untitled') })}
+              className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563eb]"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={line.dropOff.photo}
+                alt={t('rma_drop_off_photo', { title: line.title || t('rma_item_untitled') })}
+                className="w-12 h-12 rounded-md object-cover"
+              />
+            </a>
+            <span className="flex items-center gap-1 text-[12px] font-semibold text-[#1e6b34] dark:text-green-300">
+              <Icon name="warehouse" className="text-[14px]" />
+              {t('rma_dropped_off_at', { date: line.dropOff.droppedOffAtStr })}
+            </span>
+          </div>
+        )}
+
         {showInspection && (
           <>
             {/* Per-item condition classification */}

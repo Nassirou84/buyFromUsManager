@@ -4,7 +4,7 @@ import { Icon } from '@/components/lucide-icon';
 import type { Product } from '@/types/product';
 import { getCoverPhotoUrl } from '@/utils/cover-photo';
 import scrapeProductUrl from '@/api/product/scrape-product-url';
-import { calculateRetailPrice } from '@/utils/flot-pricing';
+import { calculateRetailPrice, PAYMENT_FEE_RATE } from '@/utils/flot-pricing';
 import { PricingBreakdown } from '@/sections/dashbord/components/common/PricingBreakdown';
 import type { VariantPriceUpdate } from '@/api/product/update-price';
 import { EditPriceVariants, withSourcePrice, type VariantPriceRow } from './EditPriceVariants';
@@ -99,6 +99,8 @@ export const EditPriceModal: React.FC<EditPriceModalProps> = ({
   const sourceCostIsValid = Number.isFinite(sourceCost) && sourceCost > 0;
   const markup = sourceCostIsValid ? ((retailPrice - sourceCost) / sourceCost) * 100 : 0;
   const margin = retailPrice && sourceCostIsValid ? ((retailPrice - sourceCost) / retailPrice) * 100 : 0;
+  // Payment fees are 3% on top of everything else, so they're included in the retail price shown.
+  const paymentFee = retailPrice > 0 ? (retailPrice * PAYMENT_FEE_RATE) / (1 + PAYMENT_FEE_RATE) : 0;
   const sourceCostChanged = sourceCostIsValid && sourceCost !== product.usdPrice;
 
   // New source cost (typed or scraped): the retail price is recalculated with the pricing method.
@@ -287,7 +289,7 @@ export const EditPriceModal: React.FC<EditPriceModalProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-2 text-xs bg-blue-50 dark:bg-blue-950/40 p-3 rounded-lg border border-blue-100 dark:border-blue-900">
+        <div className="grid grid-cols-3 gap-2 text-xs bg-blue-50 dark:bg-blue-950/40 p-3 rounded-lg border border-blue-100 dark:border-blue-900">
           <div>
             <span className="text-slate-500 block">{t('markup_colon')}</span>
             <span className="font-bold text-blue-700 dark:text-blue-300 font-mono">
@@ -298,6 +300,12 @@ export const EditPriceModal: React.FC<EditPriceModalProps> = ({
             <span className="text-slate-500 block">{t('gross_margin_colon')}</span>
             <span className="font-bold text-blue-700 dark:text-blue-300 font-mono">
               {margin.toFixed(1)}%
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 block">{t('pricing_method_payment_fee')}</span>
+            <span className="font-bold text-blue-700 dark:text-blue-300 font-mono">
+              ${paymentFee.toFixed(2)}
             </span>
           </div>
         </div>

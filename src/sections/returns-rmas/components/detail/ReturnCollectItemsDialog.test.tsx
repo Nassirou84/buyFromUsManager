@@ -63,4 +63,44 @@ describe('ReturnCollectItemsDialog', () => {
     rerender(<ReturnCollectItemsDialog isOpen lines={lines} hasPendingPickup onOpenChange={vi.fn()} onConfirm={vi.fn()} />);
     expect(screen.getByRole('note')).toHaveTextContent('rma_collect_items_pickup_cancelled_note');
   });
+
+  it('uses the verify wording for a return a driver brought back', () => {
+    render(<ReturnCollectItemsDialog isOpen mode="verify" lines={lines} onOpenChange={vi.fn()} onConfirm={vi.fn()} />);
+    expect(screen.getByText('rma_verify_items_title')).toBeInTheDocument();
+    expect(screen.getByText('rma_verify_items_message')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /rma_verify_items_confirm/ })).toBeDisabled();
+    expect(screen.queryByText('rma_collect_items_title')).not.toBeInTheDocument();
+  });
+
+  it('moves to the next item after a scan and confirms once every serial matches', () => {
+    const onConfirm = vi.fn<(items: CollectAtFacilityItem[]) => void>();
+    render(
+      <ReturnCollectItemsDialog
+        isOpen
+        mode="verify"
+        lines={[line({ itemId: 1, title: 'Phone', orderSerialNumber: 'SN-1' }), line({ itemId: 2, title: 'Laptop', orderSerialNumber: 'SN-2' })]}
+        onOpenChange={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    );
+    const [first, second] = screen.getAllByLabelText('rma_collect_items_serial_label');
+    expect(first).toHaveFocus();
+
+    // A wrong scan keeps the focus on the same field.
+    fireEvent.change(first, { target: { value: 'SN-9' } });
+    fireEvent.keyDown(first, { key: 'Enter' });
+    expect(first).toHaveFocus();
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    fireEvent.change(first, { target: { value: 'SN-1' } });
+    fireEvent.keyDown(first, { key: 'Enter' });
+    expect(second).toHaveFocus();
+
+    fireEvent.change(second, { target: { value: 'sn-2' } });
+    fireEvent.keyDown(second, { key: 'Enter' });
+    expect(onConfirm).toHaveBeenCalledWith([
+      { id: 1, serialNumber: 'SN-1' },
+      { id: 2, serialNumber: 'sn-2' },
+    ]);
+  });
 });

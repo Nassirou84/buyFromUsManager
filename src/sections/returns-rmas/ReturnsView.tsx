@@ -14,6 +14,7 @@ import { RETURN_DETAIL_SEED_KEY } from '@/api/returns/get-product-return';
 import { useGetProductReturnsSummary } from '@/api/returns/get-product-returns-summary';
 import { mapApiProductReturn } from './mapper';
 import {
+  type DropOffFilter,
   type RefundFilter,
   ReturnsFilterBar,
   ReturnsHeader,
@@ -25,16 +26,18 @@ import {
 
 const STATUS_TABS: readonly StatusTab[] = ['All', ...PRODUCT_RETURN_STATUSES];
 const REFUND_FILTERS: readonly RefundFilter[] = ['all', 'refund', 'credit'];
-const RETURNS_URL_DEFAULTS = { page: '1', q: '', status: 'All', refund: 'all' };
+const DROP_OFF_FILTERS: readonly DropOffFilter[] = ['all', 'with_driver', 'partial', 'dropped_off'];
+const RETURNS_URL_DEFAULTS = { page: '1', q: '', status: 'All', refund: 'all', dropOff: 'all' };
 
 const ReturnsList: React.FC = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
-  // Page, search and filters live in the URL (?status=…&refund=…&q=…&page=2) so a view can be reloaded or shared.
+  // Page, search and filters live in the URL (?status=…&refund=…&dropOff=…&q=…&page=2) so a view can be reloaded or shared.
   // Any change to the filters narrows the result set, so the list goes back to the first page.
   const [urlState, setUrlState] = useUrlState(RETURNS_URL_DEFAULTS);
   const activeTab = parseOption(urlState.status, STATUS_TABS, 'All');
   const refundFilter = parseOption(urlState.refund, REFUND_FILTERS, 'all');
+  const dropOffFilter = parseOption(urlState.dropOff, DROP_OFF_FILTERS, 'all');
   const page = parsePage(urlState.page);
   const debouncedSearch = urlState.q;
   const [searchQuery, setSearchQuery] = useUrlSearch(urlState.q, (q) => setUrlState({ q, page: '1' }));
@@ -42,10 +45,11 @@ const ReturnsList: React.FC = () => {
   const { data: returnsSummary } = useGetProductReturnsSummary();
   const setActiveTab = (status: StatusTab): void => setUrlState({ status, page: '1' });
   const setRefundFilter = (refund: RefundFilter): void => setUrlState({ refund, page: '1' });
+  const setDropOffFilter = (dropOff: DropOffFilter): void => setUrlState({ dropOff, page: '1' });
   const setPage = (next: number): void => setUrlState({ page: String(next) });
 
   // Server-side filters map straight onto the backend collection filters:
-  // `status` (exact), `refundtype` (exact) and `keyword` (partial on uid / order uid).
+  // `status` (exact), `refundtype` (exact), `keyword` (partial on uid / order uid) and `dropOff`.
   const statusValues: ProductReturnStatus[] | undefined =
     activeTab === 'All' ? undefined : [activeTab];
   const refundType = refundFilter === 'all' ? undefined : refundFilter;
@@ -54,6 +58,7 @@ const ReturnsList: React.FC = () => {
     statusValues,
     refundType,
     debouncedSearch.trim() || undefined,
+    dropOffFilter === 'all' ? undefined : dropOffFilter,
   );
 
   const totalItems = data?.totalItems ?? 0;
@@ -78,6 +83,8 @@ const ReturnsList: React.FC = () => {
         onSearchChange={setSearchQuery}
         refundFilter={refundFilter}
         onRefundFilterChange={setRefundFilter}
+        dropOffFilter={dropOffFilter}
+        onDropOffFilterChange={setDropOffFilter}
         statusCounts={returnsSummary?.statusCounts}
       />
       <ReturnsQueue

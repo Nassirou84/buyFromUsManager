@@ -2,7 +2,7 @@ import React from 'react';
 import useLocales from '@/locales/use-locales';
 import { Icon } from '@/components/lucide-icon';
 import { type RmaItem } from '../../types';
-import { getLatestRefusalReason, getRefundTypeLabelKey, isPickupRefused } from '../../shared';
+import { getDropOffStatus, getLatestRefusalReason, getRefundTypeLabelKey, isPickupRefused } from '../../shared';
 import { StatusBadge } from '../common/StatusBadge';
 import { ProductThumb } from '../common/ProductThumb';
 
@@ -18,6 +18,7 @@ export const ReturnCard: React.FC<ReturnCardProps> = ({ item, onOpen }) => {
   const itemsCount = t('rma_items_count', { count: item.itemCount });
   const pickupRefused = isPickupRefused(item);
   const refusalReason = pickupRefused ? getLatestRefusalReason(item) : '';
+  const dropOff = getDropOffStatus(item);
 
   return (
     <div
@@ -72,6 +73,22 @@ export const ReturnCard: React.FC<ReturnCardProps> = ({ item, onOpen }) => {
         <div className="flex items-center gap-1.5 text-[11px] text-[#565e74] dark:text-slate-400">
           <Icon name="receipt_long" className="text-[14px] shrink-0" />
           <span className="truncate">{t('rma_order_number')}: {item.orderRef}</span>
+        </div>
+      )}
+
+      {dropOff && (
+        <div
+          data-testid="return-drop-off-status"
+          className={`flex items-center gap-1.5 text-[11px] font-semibold ${
+            dropOff.kind === 'all' ? 'text-[#1e6b34] dark:text-green-300' : 'text-[#943700] dark:text-amber-300'
+          }`}
+        >
+          <Icon name={dropOff.kind === 'with_driver' ? 'local_shipping' : 'warehouse'} className="text-[14px] shrink-0" />
+          <span className="truncate">
+            {dropOff.kind === 'all' && t('rma_drop_off_all')}
+            {dropOff.kind === 'partial' && t('rma_drop_off_partial', { done: dropOff.done, total: dropOff.total })}
+            {dropOff.kind === 'with_driver' && t('rma_drop_off_with_driver')}
+          </span>
         </div>
       )}
 
