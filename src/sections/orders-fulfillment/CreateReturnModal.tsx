@@ -30,7 +30,7 @@ interface Errors {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const INPUT =
-  'w-full h-9 px-3 rounded-lg border bg-white dark:bg-slate-800 text-[13px] text-[#0b1c30] dark:text-white placeholder:text-[#737686] focus:outline-none focus:ring-1 focus:ring-[#2563eb] disabled:opacity-60';
+  'w-full min-w-0 truncate h-9 px-3 rounded-lg border bg-white dark:bg-slate-800 text-[13px] text-[#0b1c30] dark:text-white placeholder:text-[#737686] focus:outline-none focus:ring-1 focus:ring-[#2563eb] disabled:opacity-60';
 const LABEL = 'block mb-1 text-[11px] font-semibold text-[#565e74] dark:text-slate-400 uppercase tracking-wider';
 
 interface CreateReturnModalProps {
@@ -134,7 +134,7 @@ export const CreateReturnModal: React.FC<CreateReturnModalProps> = ({ isOpen, on
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isPending && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-white dark:bg-[#131b2e] border-[#e5eeff] dark:border-slate-800">
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-2xl max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden p-5 sm:p-6 bg-white dark:bg-[#131b2e] border-[#e5eeff] dark:border-slate-800">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-[17px] text-[#0b1c30] dark:text-white">
             <Icon name="assignment_return" className="text-[20px] text-[#004ac6] dark:text-blue-400" />
@@ -145,8 +145,8 @@ export const CreateReturnModal: React.FC<CreateReturnModalProps> = ({ isOpen, on
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5 min-w-0">
+          <div className="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="admin-return-order" className={LABEL}>
                 {t('admin_return_order_label')}
@@ -201,13 +201,13 @@ export const CreateReturnModal: React.FC<CreateReturnModalProps> = ({ isOpen, on
                         onChange={() => toggleItem(item.id)}
                         disabled={disabled}
                         aria-label={item.title}
-                        className="w-4 h-4 rounded accent-[#2563eb]"
+                        className="w-4 h-4 rounded accent-[#2563eb] shrink-0"
                       />
                       {item.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.image} alt="" className="w-10 h-10 rounded-md object-cover bg-[#eff4ff]" />
+                        <img src={item.image} alt="" className="w-10 h-10 rounded-md object-cover bg-[#eff4ff] shrink-0" />
                       ) : (
-                        <span className="w-10 h-10 rounded-md bg-[#eff4ff] dark:bg-slate-800" />
+                        <span className="w-10 h-10 rounded-md bg-[#eff4ff] dark:bg-slate-800 shrink-0" />
                       )}
                       <span className="flex flex-col min-w-0 flex-1">
                         <span className="text-[13px] font-semibold text-[#0b1c30] dark:text-white truncate">{item.title}</span>
@@ -225,7 +225,7 @@ export const CreateReturnModal: React.FC<CreateReturnModalProps> = ({ isOpen, on
                     </label>
 
                     {active && (
-                      <div className="mt-3 pl-7 grid grid-cols-1 sm:grid-cols-[7rem_1fr] gap-3">
+                      <div className="mt-3 sm:pl-7 grid grid-cols-[minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)] gap-3">
                         <div>
                           <label htmlFor={`admin-return-qty-${item.id}`} className={LABEL}>
                             {t('admin_return_qty_label')}
@@ -281,7 +281,7 @@ export const CreateReturnModal: React.FC<CreateReturnModalProps> = ({ isOpen, on
 
           <div>
             <span className={LABEL}>{t('admin_return_resolution_label')}</span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label={t('admin_return_resolution_label')}>
+            <div className="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-2 gap-3" role="radiogroup" aria-label={t('admin_return_resolution_label')}>
               {(['credit', 'refund'] as const).map((value) => {
                 const active = resolution === value;
                 const disabled = (value === 'credit' && !eligibility.acceptStoreCredit) || isPending;
@@ -306,7 +306,7 @@ export const CreateReturnModal: React.FC<CreateReturnModalProps> = ({ isOpen, on
                       name={value === 'credit' ? 'card_giftcard' : 'payments'}
                       className="text-[18px] text-[#004ac6] dark:text-blue-400 shrink-0 mt-px"
                     />
-                    <span className="flex flex-col">
+                    <span className="flex flex-col min-w-0">
                       <span className="text-[13px] font-semibold text-[#0b1c30] dark:text-white">
                         {t(value === 'credit' ? 'rma_refund_type_credit' : 'rma_refund_type_refund')}
                       </span>
@@ -338,7 +338,7 @@ export const CreateReturnModal: React.FC<CreateReturnModalProps> = ({ isOpen, on
               onChange={(e) => setMessage(e.target.value)}
               disabled={isPending}
               placeholder={t('admin_return_message_placeholder')}
-              className={`${INPUT} h-auto py-2 resize-y border-[#e5eeff] dark:border-slate-700`}
+              className={`${INPUT} h-auto py-2 resize-y whitespace-pre-wrap break-words border-[#e5eeff] dark:border-slate-700`}
             />
           </div>
 

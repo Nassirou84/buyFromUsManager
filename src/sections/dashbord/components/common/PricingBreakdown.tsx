@@ -11,7 +11,7 @@ interface PricingBreakdownProps {
 }
 
 /**
- * The Flot pricing method applied to a source cost: each part (LLC fee, duties, margin, VAT) and the retail price,
+ * The Flot pricing method applied to a source cost: each part (LLC fee, duties, margin, VAT, payment fees) and the retail price,
  * with a button to use that price when the form holds another one. Renders nothing without a valid cost.
  */
 export const PricingBreakdown: React.FC<PricingBreakdownProps> = ({ sourceCost, retailPrice, onApply }) => {
@@ -33,6 +33,8 @@ export const PricingBreakdown: React.FC<PricingBreakdownProps> = ({ sourceCost, 
         <dd className="text-right">+${pricing.margin.toFixed(2)}</dd>
         <dt className="font-sans">{t('pricing_method_vat')}</dt>
         <dd className="text-right">+${pricing.vat.toFixed(2)}</dd>
+        <dt className="font-sans">{t('pricing_method_payment_fee')}</dt>
+        <dd className="text-right">+${pricing.paymentFee.toFixed(2)}</dd>
         <dt className="font-sans font-bold text-[#0b1c30] dark:text-white">{t('pricing_method_retail')}</dt>
         <dd className="text-right font-bold text-[#0b1c30] dark:text-white">
           ${pricing.retail} <span className="font-normal text-slate-500">(${pricing.exactRetail.toFixed(2)})</span>

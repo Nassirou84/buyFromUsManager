@@ -16,6 +16,7 @@ import {
   useCollectAtFacility,
   type CollectAtFacilityItem,
 } from '@/api/returns/collect-at-facility';
+import { getVerifyReturnItemsErrorCode, useVerifyReturnItems } from '@/api/returns/verify-return-items';
 import { getSendBackErrorCode, useSendBackReturnItem } from '@/api/returns/send-back-return-item';
 import { getRetryRefundErrorCode, useRetryRefund } from '@/api/refunds/retry-refund';
 import {
@@ -46,6 +47,7 @@ import {
   ReturnRefundCard,
   ReturnSendBackDialog,
   ReturnCollectItemsDialog,
+  type ItemsCheckMode,
   ReturnSlipModal,
   type ManualResolution,
   ReturnSummaryCard,
@@ -74,8 +76,16 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   const { mutate: rejectItem, isPending: isRejecting, variables: rejectingVars } = useRejectReturnItem();
   const { mutate: completeReturn, isPending: isCompleting } = useCompleteProductReturn();
   const { mutate: collectItems, isPending: isCollecting } = useCollectAtFacility();
-  // The "collect items" check for a return the customer brought to the facility.
-  const [isCollectOpen, setIsCollectOpen] = useState(false);
+  const { mutate: verifyItems, isPending: isVerifying } = useVerifyReturnItems();
+  // The items check open in the dialog: "collect" when the customer brought the parcel to the
+  // facility, "verify" when a driver brought it back. The mode outlives the dialog so its
+  // wording doesn't change while it closes.
+  const [itemsCheckMode, setItemsCheckMode] = useState<ItemsCheckMode>('collect');
+  const [isItemsCheckOpen, setIsItemsCheckOpen] = useState(false);
+  const openItemsCheck = (mode: ItemsCheckMode): void => {
+    setItemsCheckMode(mode);
+    setIsItemsCheckOpen(true);
+  };
   const { mutate: sendBackItem, isPending: isSendingBack, variables: sendingBackVars } = useSendBackReturnItem();
   // Rejected line open in the send-back driver picker.
   const [sendBackItemId, setSendBackItemId] = useState<number | null>(null);
@@ -93,6 +103,10 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   const updateRma = onUpdate;
   // A completed return is closed: its inspection, decisions and note are read-only.
   const isClosed = rma.status === 'completed';
+  // A driver brought the parcel back but nobody checked the items yet: inspection waits until
+  // every serial number was scanned or typed (the backend refuses it too).
+  const needsItemsCheck = rma.status === 'collected' && rma.itemsVerification === null;
+  const isInspectionBlocked = isClosed || needsItemsCheck;
 
   // Replace one line's inspection fields in the local return.
   const setLineInspection = (
@@ -136,7 +150,7 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   // Grade one returned line. Each item is inspected and classified on its own.
   const handleLineConditionSelect = (idx: number, cond: ItemCondition): void => {
     const line = rma.lines[idx];
-    if (!line || isClosed) return;
+    if (!line || isInspectionBlocked) return;
     const labelKey = CONDITIONS.find((c) => c.value === cond)?.labelKey;
     persistLineInspection(
       line,
@@ -153,7 +167,7 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
     checked: boolean,
   ): void => {
     const line = rma.lines[idx];
-    if (!line?.condition || isClosed) return;
+    if (!line?.condition || isInspectionBlocked) return;
     persistLineInspection(
       line,
       { condition: line.condition, packagingCheck: { ...line.packagingCheck, [key]: checked } },
@@ -194,7 +208,7 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
   // admin can retry.
   const handleLineDecision = (idx: number, decision: ReturnItemDecision): void => {
     const line = rma.lines[idx];
-    if (!line || line.itemId === undefined || isClosed) return;
+    if (!line || line.itemId === undefined || isInspectionBlocked) return;
     const itemId = line.itemId;
     const previous = line.decision;
     const decide = decision === 'approved' ? approveItem : rejectItem;
@@ -255,7 +269,7 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
       {
         onSuccess: ({ productReturn }) => {
           updateRma((prev) => (productReturn ? mapApiProductReturn(productReturn) : { ...prev, status: 'collected' }));
-          setIsCollectOpen(false);
+          setIsItemsCheckOpen(false);
           void queryClient.invalidateQueries({ queryKey: [GET_PRODUCT_RETURN_BY_UID_QUERY_KEY, rma.id] });
           void queryClient.invalidateQueries({ queryKey: [GET_PRODUCT_RETURNS_QUERY_KEY] });
           toast.success(t('rma_toast_collected_at_facility', { id: rma.id }));
@@ -263,10 +277,39 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
         onError: (error) => {
           const code = getCollectAtFacilityErrorCode(error);
           if (code === 'return_cannot_be_marked_collected') {
-            setIsCollectOpen(false);
+            setIsItemsCheckOpen(false);
             void reloadReturn();
           }
           toast.error(t(code ? `rma_collect_items_error_${code}` : 'rma_collect_items_error'));
+        },
+      },
+    );
+  };
+  // A driver brought the parcel back: once every item matched (checked again by the backend),
+  // the inspection unlocks. On error the dialog stays open so the admin can rescan and retry,
+  // unless the return can't be checked any more (already checked, e.g. from another session).
+  const handleVerifyItems = (items: CollectAtFacilityItem[]): void => {
+    verifyItems(
+      { uid: rma.id, items },
+      {
+        onSuccess: ({ productReturn }) => {
+          updateRma((prev) =>
+            productReturn
+              ? mapApiProductReturn(productReturn)
+              : { ...prev, itemsVerification: { verifiedAtStr: '', verifiedByName: '' } },
+          );
+          setIsItemsCheckOpen(false);
+          void queryClient.invalidateQueries({ queryKey: [GET_PRODUCT_RETURN_BY_UID_QUERY_KEY, rma.id] });
+          void queryClient.invalidateQueries({ queryKey: [GET_PRODUCT_RETURNS_QUERY_KEY] });
+          toast.success(t('rma_toast_items_verified', { id: rma.id }));
+        },
+        onError: (error) => {
+          const code = getVerifyReturnItemsErrorCode(error);
+          if (code === 'return_not_collected' || code === 'return_items_already_verified') {
+            setIsItemsCheckOpen(false);
+            void reloadReturn();
+          }
+          toast.error(t(code ? `rma_verify_items_error_${code}` : 'rma_verify_items_error'));
         },
       },
     );
@@ -375,13 +418,15 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
         rma={rma}
         onBack={onBack}
         onPrintSlips={() => setSlipLineIndexes(rma.lines.map((_, idx) => idx))}
-        onCollectItems={rma.status === 'initiated' ? () => setIsCollectOpen(true) : undefined}
+        onCollectItems={rma.status === 'initiated' ? () => openItemsCheck('collect') : undefined}
+        onVerifyItems={needsItemsCheck ? () => openItemsCheck('verify') : undefined}
       />
       <ReturnSummaryCard rma={rma} />
       <ReturnDriverReportCard rma={rma} />
       {rma.order && <ReturnOrderCard order={rma.order} customerEmail={rma.customerEmail} />}
       <ReturnItemsCard
         rma={rma}
+        onVerifyItems={needsItemsCheck ? () => openItemsCheck('verify') : undefined}
         savingItemId={isSavingInspection ? savingVars?.itemId : undefined}
         decidingItemId={decidingItemId}
         onConditionSelect={handleLineConditionSelect}
@@ -419,12 +464,13 @@ export const ReturnDetailView: React.FC<ReturnDetailViewProps> = ({ rma, onUpdat
         onConfirm={handleSendBack}
       />
       <ReturnCollectItemsDialog
-        isOpen={isCollectOpen}
+        isOpen={isItemsCheckOpen}
+        mode={itemsCheckMode}
         lines={rma.lines}
-        isCollecting={isCollecting}
-        hasPendingPickup={hasPendingPickup}
-        onOpenChange={setIsCollectOpen}
-        onConfirm={handleCollectItems}
+        isCollecting={itemsCheckMode === 'verify' ? isVerifying : isCollecting}
+        hasPendingPickup={itemsCheckMode === 'collect' && hasPendingPickup}
+        onOpenChange={setIsItemsCheckOpen}
+        onConfirm={itemsCheckMode === 'verify' ? handleVerifyItems : handleCollectItems}
       />
       <ReturnSlipModal
         rma={rma}

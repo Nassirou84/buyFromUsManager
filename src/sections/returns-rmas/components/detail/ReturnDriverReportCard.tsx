@@ -211,6 +211,20 @@ export const ReturnDriverReportCard: React.FC<ReturnDriverReportCardProps> = ({ 
           </div>
         </div>
       )}
+      {rma.itemsVerification && !rma.facilityCollection && (
+        <div className="flex items-start gap-2 p-3 rounded-lg bg-[#d6f5e6] dark:bg-emerald-950 text-[#0a6b40] dark:text-emerald-300 text-[13px]">
+          <Icon name="verified" className="text-[18px] shrink-0 mt-px" />
+          <div className="flex flex-col gap-0.5">
+            <span className="font-semibold">{t('rma_items_verified_title')}</span>
+            <span className="text-[12px]">
+              {t('rma_items_verified_by', {
+                name: rma.itemsVerification.verifiedByName || t('rma_driver_report_unknown_admin'),
+                date: rma.itemsVerification.verifiedAtStr,
+              })}
+            </span>
+          </div>
+        </div>
+      )}
       {reports.length === 0 && !rma.facilityCollection ? (
         <span className="text-[13px] text-[#565e74] dark:text-slate-400">{t('rma_driver_report_empty')}</span>
       ) : reports.length > 0 && (

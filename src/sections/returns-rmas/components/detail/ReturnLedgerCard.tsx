@@ -33,13 +33,15 @@ export const ReturnLedgerCard: React.FC<ReturnLedgerCardProps> = ({
   // The backend workflow only allows complete_return from "collected", and only
   // approved lines are refunded, so every item must be decided first.
   const isCollected = rma.status === 'collected';
+  // A driver-collected return must have its items checked (serial numbers) first.
+  const needsItemsCheck = isCollected && rma.itemsVerification === null;
   const hasUndecided = rma.lines.some((l) => l.decision === null);
   // A return whose pickup was refused can instead be closed with no refund, 14 days after
   // the refusal (the customer was expected to bring it to the facility).
   const refusedClose = getRefusedCloseState(rma);
   const canComplete =
     !isCompleting &&
-    ((isCollected && rma.lines.length > 0 && !hasUndecided) || (refusedClose?.canClose ?? false));
+    ((isCollected && !needsItemsCheck && rma.lines.length > 0 && !hasUndecided) || (refusedClose?.canClose ?? false));
   // Once the case is closed the backend's figure (approved lines, discount and shipping
   // applied) replaces the local estimate.
   const totalDue = refusedClose ? 0 : (rma.totalToBeRefunded ?? rma.reimbursementTotal);
@@ -111,7 +113,12 @@ export const ReturnLedgerCard: React.FC<ReturnLedgerCardProps> = ({
                     : t('rma_refused_close_from', { date: refusedClose.availableOnStr })}
               </span>
             )}
-            {hasUndecided && isCollected && (
+            {needsItemsCheck ? (
+              <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#bc4800] dark:text-amber-300 sm:mr-auto">
+                <Icon name="info" className="text-[16px]" />
+                {t('rma_complete_requires_items_check')}
+              </span>
+            ) : hasUndecided && isCollected && (
               <span className="flex items-center gap-1.5 text-[12px] font-medium text-[#bc4800] dark:text-amber-300 sm:mr-auto">
                 <Icon name="info" className="text-[16px]" />
                 {t('rma_complete_requires_decisions')}

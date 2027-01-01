@@ -1,12 +1,17 @@
 import React from 'react';
 import useLocales from '@/locales/use-locales';
 import { Icon } from '@/components/lucide-icon';
-import { PRODUCT_RETURN_STATUSES, type RefundType } from '@/api/returns/get-product-returns';
+import {
+  type DropOffFilterValue,
+  PRODUCT_RETURN_STATUSES,
+  type RefundType,
+} from '@/api/returns/get-product-returns';
 import { type RmaStatus } from '../../types';
 import { CARD, STATUS_LABEL_KEYS } from '../../shared';
 
 export type StatusTab = 'All' | RmaStatus;
 export type RefundFilter = 'all' | RefundType;
+export type DropOffFilter = 'all' | DropOffFilterValue;
 
 const STATUS_TABS: { key: StatusTab; labelKey: string }[] = [
   { key: 'All', labelKey: 'rma_tab_all' },
@@ -20,6 +25,17 @@ const REFUND_TYPE_OPTIONS: { value: RefundFilter; labelKey: string }[] = [
   { value: 'credit', labelKey: 'rma_refund_type_credit' },
 ];
 
+// Drop-off filter (maps to the backend `dropOff` filter); labels match the card's status line.
+const DROP_OFF_OPTIONS: { value: DropOffFilter; labelKey: string }[] = [
+  { value: 'all', labelKey: 'rma_drop_off_filter_all' },
+  { value: 'with_driver', labelKey: 'rma_drop_off_with_driver' },
+  { value: 'partial', labelKey: 'rma_drop_off_filter_partial' },
+  { value: 'dropped_off', labelKey: 'rma_drop_off_all' },
+];
+
+const SELECT_CLASS =
+  'h-9 px-2.5 bg-[#eff4ff] dark:bg-slate-800 text-[#0b1c30] dark:text-white text-[12px] rounded-lg focus:outline-none cursor-pointer border-none';
+
 interface ReturnsFilterBarProps {
   activeTab: StatusTab;
   onTabChange: (tab: StatusTab) => void;
@@ -27,11 +43,13 @@ interface ReturnsFilterBarProps {
   onSearchChange: (value: string) => void;
   refundFilter: RefundFilter;
   onRefundFilterChange: (value: RefundFilter) => void;
+  dropOffFilter: DropOffFilter;
+  onDropOffFilterChange: (value: DropOffFilter) => void;
   /** Returns per status, from the summary; no counts are shown until it has loaded. */
   statusCounts?: Record<string, number>;
 }
 
-// Status segments, search field and refund-type select.
+// Status segments, search field, refund-type and drop-off selects.
 export const ReturnsFilterBar: React.FC<ReturnsFilterBarProps> = ({
   activeTab,
   onTabChange,
@@ -39,6 +57,8 @@ export const ReturnsFilterBar: React.FC<ReturnsFilterBarProps> = ({
   onSearchChange,
   refundFilter,
   onRefundFilterChange,
+  dropOffFilter,
+  onDropOffFilterChange,
   statusCounts,
 }) => {
   const { t } = useLocales();
@@ -101,9 +121,21 @@ export const ReturnsFilterBar: React.FC<ReturnsFilterBarProps> = ({
           value={refundFilter}
           onChange={(e) => onRefundFilterChange(e.target.value as RefundFilter)}
           aria-label={t('rma_refund_type_label')}
-          className="h-9 px-2.5 bg-[#eff4ff] dark:bg-slate-800 text-[#0b1c30] dark:text-white text-[12px] rounded-lg focus:outline-none cursor-pointer border-none"
+          className={SELECT_CLASS}
         >
           {REFUND_TYPE_OPTIONS.map(({ value, labelKey }) => (
+            <option key={value} value={value}>
+              {t(labelKey)}
+            </option>
+          ))}
+        </select>
+        <select
+          value={dropOffFilter}
+          onChange={(e) => onDropOffFilterChange(e.target.value as DropOffFilter)}
+          aria-label={t('rma_drop_off_filter_label')}
+          className={SELECT_CLASS}
+        >
+          {DROP_OFF_OPTIONS.map(({ value, labelKey }) => (
             <option key={value} value={value}>
               {t(labelKey)}
             </option>

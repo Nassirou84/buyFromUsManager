@@ -49,6 +49,24 @@ export const getReasonLabelKey = (code: string): string | null => REASON_LABEL_K
 export const isPickupRefused = (rma: Pick<RmaItem, 'status' | 'isDeniedCollection'>): boolean =>
   rma.status === 'initiated' && rma.isDeniedCollection;
 
+// Where a driver-collected return's items stand on their way into the facility: all or some
+// dropped off (with a photo), or still with the driver. Null when it doesn't apply: before the
+// pickup, for a return collected at the facility, or once an admin checked the items there.
+export type DropOffStatus =
+  | { kind: 'all' }
+  | { kind: 'partial'; done: number; total: number }
+  | { kind: 'with_driver' };
+
+export const getDropOffStatus = (
+  rma: Pick<RmaItem, 'status' | 'lines' | 'facilityCollection' | 'itemsVerification'>,
+): DropOffStatus | null => {
+  if (rma.lines.length === 0 || rma.facilityCollection) return null;
+  const done = rma.lines.filter((line) => line.dropOff).length;
+  if (done === rma.lines.length) return { kind: 'all' };
+  if (done > 0) return { kind: 'partial', done, total: rma.lines.length };
+  return rma.status === 'collected' && !rma.itemsVerification ? { kind: 'with_driver' } : null;
+};
+
 // The driver's reason on the latest refused pickup ('' when none).
 export const getLatestRefusalReason = (rma: Pick<RmaItem, 'collectionReports'>): string =>
   [...rma.collectionReports].reverse().find((r) => r.outcome === 'refused')?.deniedReason ?? '';

@@ -70,6 +70,13 @@ export interface RmaLine {
   decision: ReturnItemDecision | null;
   // Driver run bringing a rejected item back to the customer. Null until sent back.
   redelivery: RmaRedelivery | null;
+  // The driver dropped the collected item off at the facility, with a photo. Null until then.
+  dropOff: RmaDropOff | null;
+}
+
+export interface RmaDropOff {
+  photo: string;
+  droppedOffAtStr: string;
 }
 
 // Where a rejected item stands on its way back to the customer.
@@ -189,6 +196,8 @@ export interface RmaItem {
   refusedCloseAvailableAt: string | null;
   /** Collected at the facility instead of by a driver (null otherwise). */
   facilityCollection: { collectedAtStr: string; collectedByName: string } | null;
+  /** Items checked against the order (serial numbers) before inspection; null until then. */
+  itemsVerification: { verifiedAtStr: string; verifiedByName: string } | null;
   /** Admin who opened the return for the customer ('' when the customer opened it on the storefront). */
   createdByAdminName: string;
 }

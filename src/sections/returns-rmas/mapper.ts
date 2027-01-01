@@ -111,6 +111,9 @@ const toLine = (item: ApiProductReturnItem): RmaLine => {
     packagingCheck: toPackagingCheck(item.itemControls),
     decision: toDecision(item.decision),
     redelivery: toRedelivery(item.redelivery),
+    dropOff: item.dropOffPhoto && item.droppedOffAt
+      ? { photo: item.dropOffPhoto, droppedOffAtStr: formatCreatedAt(item.droppedOffAt) }
+      : null,
   };
 };
 
@@ -245,6 +248,12 @@ export const mapApiProductReturn = (api: ApiProductReturn): RmaItem => {
       ? {
           collectedAtStr: formatCreatedAt(api.facilityCollection.collectedAt),
           collectedByName: api.facilityCollection.collectedByName ?? '',
+        }
+      : null,
+    itemsVerification: api.itemsVerification
+      ? {
+          verifiedAtStr: formatCreatedAt(api.itemsVerification.verifiedAt),
+          verifiedByName: api.itemsVerification.verifiedByName ?? '',
         }
       : null,
   };

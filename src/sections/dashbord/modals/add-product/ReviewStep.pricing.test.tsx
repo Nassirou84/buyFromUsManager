@@ -34,15 +34,15 @@ describe('ReviewStep pricing (Flot pricing method)', () => {
 
   it('prices a new listing from its source cost, whatever the subcategory', () => {
     render(<Harness initial={{ category: 1, usdPrice: 75 }} />);
-    // $75 → (75 + 11 + 9.38 + 11.25) × 1.18 = 125.82 → $126.
-    expect(latest.retailPrice).toBe(126);
+    // $75 → (75 + 11 + 9.38 + 11.25) × 1.18 = 125.82, + 3% payment fees = 129.59 → $130.
+    expect(latest.retailPrice).toBe(130);
 
     fireEvent.change(subcategory(), { target: { value: '12' } });
-    expect(latest.retailPrice).toBe(126);
+    expect(latest.retailPrice).toBe(130);
 
     fireEvent.change(cost(), { target: { value: '300' } });
     expect(latest.usdPrice).toBe(300);
-    expect(latest.retailPrice).toBe(487);
+    expect(latest.retailPrice).toBe(501);
   });
 
   it('keeps the saved price of a product being edited until its cost changes', () => {
@@ -54,10 +54,10 @@ describe('ReviewStep pricing (Flot pricing method)', () => {
 
     // The breakdown offers the formula price without applying it.
     fireEvent.click(screen.getByRole('button', { name: 'pricing_method_apply' }));
-    expect(latest.retailPrice).toBe(126);
+    expect(latest.retailPrice).toBe(130);
 
     fireEvent.change(cost(), { target: { value: '19' } });
-    expect(latest.retailPrice).toBe(50);
+    expect(latest.retailPrice).toBe(52);
   });
 
   it('a retail price typed by hand is kept', () => {
@@ -85,8 +85,8 @@ describe('VariantsSection recalculation', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /recalculate_variant_prices/ }));
-    // A variant without a price of its own falls back to the product's source cost ($75 → $126).
+    // A variant without a price of its own falls back to the product's source cost ($75 → $130).
     const repriced = onChange.mock.calls[0][0] as { price: number }[];
-    expect(repriced.map((v) => v.price)).toEqual([50, 487, 126]);
+    expect(repriced.map((v) => v.price)).toEqual([52, 501, 130]);
   });
 });

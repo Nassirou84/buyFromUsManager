@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import {
   ArrowLeft,
+  Warehouse,
   ArrowRight,
   Lock,
   Bell,
@@ -267,6 +268,7 @@ const ICONS: Record<string, LucideIcon> = {
   stars: Star,
   store: Store,
   storefront: Store,
+  warehouse: Warehouse,
   style: Layers,
   subdirectory_arrow_right: CornerDownRight,
   swap_vert: ArrowUpDown,

@@ -1,6 +1,6 @@
 import useLocales from '@/locales/use-locales';
 import React from 'react';
-import { BadgePercent, Bus, CircleHelp, ExternalLink, GalleryHorizontal, GalleryHorizontalEnd, Layers, Package, PanelLeftClose, PanelLeftOpen, Settings, Star, Tag, Truck, Undo2, UserCog, Users, Warehouse } from "lucide-react";
+import { BadgePercent, Bus, Car, CircleHelp, ExternalLink, GalleryHorizontal, GalleryHorizontalEnd, Layers, Package, PanelLeftClose, PanelLeftOpen, Settings, Star, Tag, Truck, Undo2, UserCog, Users, Warehouse } from "lucide-react";
 import Link from 'next/link';
 import { useIsSuperAdmin } from '@/auth/hooks';
 import useGetOrderSummary from '@/api/order/get-summary';
@@ -13,6 +13,7 @@ export type NavigationPath =
   | 'orders-fulfillment'
   | 'returns-rmas'
   | 'inventory'
+  | 'automobiles'
   | 'delivery-fleet'
   | 'store-customers'
   | 'promotions-coupons'
@@ -30,6 +31,7 @@ export const NAV_HREFS: Record<NavigationPath, string> = {
   'orders-fulfillment': '/dashboard/orders-fulfillment',
   'returns-rmas': '/dashboard/returns-rmas',
   'inventory': '/dashboard/inventory',
+  'automobiles': '/dashboard/automobiles',
   'delivery-fleet': '/dashboard/delivery-fleet',
   'store-customers': '/dashboard/store-customers',
   'promotions-coupons': '/dashboard/promotions-coupons',
@@ -60,6 +62,7 @@ const NAV_SECTIONS: {
       { key: 'delivery-fleet', labelKey: 'nav_delivery_fleet', icon: Bus },
       { key: 'returns-rmas', labelKey: 'nav_returns_rmas', icon: Undo2 },
       { key: 'inventory', labelKey: 'nav_inventory', icon: Warehouse },
+      { key: 'automobiles', labelKey: 'nav_automobiles', icon: Car },
       { key: 'store-customers', labelKey: 'nav_store_customers', icon: Users },
     ],
   },
